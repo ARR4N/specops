@@ -3,6 +3,7 @@ package mut_test
 import (
 	"testing"
 
+	"github.com/arr4n/specops/types"
 	"github.com/google/go-cmp/cmp"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
@@ -121,7 +122,7 @@ func TestSwappablePairs(t *testing.T) {
 			got := reasons(t, tt.code)
 			for change, want := range tt.want {
 				if diff := cmp.Diff([]string{want}, got[change]); diff != "" {
-					t.Errorf("%T.Reason of %q diff (-want +got):\n%s", mut.Tolerance{}, change, diff)
+					t.Errorf("%T.Reason of %q diff (-want +got):\n%s", types.Tolerance{}, change, diff)
 				}
 			}
 		})

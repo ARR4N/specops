@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/arr4n/specops"
+	"github.com/arr4n/specops/types"
 
 	"github.com/arr4n/specops/mut"
 )
@@ -58,7 +59,7 @@ const (
 	// Survived Mutants passed the test and weren't tolerated.
 	Survived
 	// Tolerated Mutants passed the test but were tolerated by a
-	// [mut.Tolerance].
+	// [types.Tolerance].
 	Tolerated
 	// NotViable Mutants failed to compile, e.g. because of a stack assertion.
 	NotViable
@@ -104,7 +105,7 @@ type Result struct {
 	// Output is the test's log output, or the compilation error if NotViable.
 	Output string
 	// Tolerance is the Tolerance of a Tolerated Mutant, otherwise nil.
-	Tolerance *mut.Tolerance
+	Tolerance *types.Tolerance
 }
 
 // Test runs test against every viable Mutant of ref that compiles to bytecode
@@ -113,7 +114,7 @@ type Result struct {
 // [Mutant.Apply].
 //
 // t fails if any Mutant has a status of [Survived] or [ApplyFailed], or if any
-// [mut.Tolerance] annotated on ref has no Reason, has no Matcher, or
+// [types.Tolerance] annotated on ref has no Reason, has no Matcher, or
 // doesn't tolerate any Mutant.
 func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 	t.Helper()
@@ -180,7 +181,7 @@ func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 	}
 	wg.Wait()
 
-	used := make(map[*mut.Tolerance]bool)
+	used := make(map[*types.Tolerance]bool)
 	for _, r := range results {
 		switch r.Status {
 		case Survived:

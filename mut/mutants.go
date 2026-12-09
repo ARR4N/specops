@@ -25,33 +25,24 @@ type Mutant struct {
 	// a [Swap], it is the index of [Swap.First].
 	Index int
 	// Change is the change to the reference Code.
-	Change Change
+	Change types.Change
 	// Context is the reference Code at Path, or its closest [specops.Code]
-	// ancestor if Path ends at a [Tolerate] annotation.
+	// ancestor if Path ends at a [types.Tolerated] annotation.
 	Context string
 
 	mutate     func([]types.Bytecoder) error
-	tolerances []*Tolerance
+	tolerances []*types.Tolerance
 }
 
-// A Change is either a [Replacement] or a [Swap].
-type Change interface {
-	fmt.Stringer
-	change()
-}
-
-// A Replacement replaces From with To.
+// A Replacement is a [types.Change] that replaces From with To.
 type Replacement struct {
 	From, To types.Bytecoder
 }
 
-// A Swap swaps adjacent elements, First and Second.
+// A Swap is a [types.Change] that swaps adjacent elements, First and Second.
 type Swap struct {
 	First, Second types.Bytecoder
 }
-
-func (Replacement) change() {}
-func (Swap) change()        {}
 
 // String returns a human-readable representation of r.
 func (r Replacement) String() string {
@@ -84,9 +75,9 @@ func (m Mutant) Apply(c specops.Code) (specops.Code, error) {
 	return specops.Code(out), nil
 }
 
-// Tolerance returns the first [Tolerance], annotated on the reference Code,
-// that matches m.Change.
-func (m Mutant) Tolerance() (*Tolerance, bool) {
+// Tolerance returns the first [types.Tolerance], annotated on the reference
+// Code, that matches m.Change.
+func (m Mutant) Tolerance() (*types.Tolerance, bool) {
 	for _, t := range m.tolerances {
 		if t.Match != nil && t.Match.Matches(m.Change) {
 			return t, true
@@ -123,9 +114,13 @@ func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytec
 	switch bc := bc.(type) {
 	case specops.Code:
 		return bc, func(bcs []types.Bytecoder) types.Bytecoder { return specops.Code(bcs) }, true
-	case tolerated:
+	case types.Tolerated:
 		return bc.Bytecoders(), func(bcs []types.Bytecoder) types.Bytecoder {
-			return tolerated{bcs[0], bc.tolerances}
+			ts := make([]types.Tolerance, len(bc.Tolerances()))
+			for i, t := range bc.Tolerances() {
+				ts[i] = *t
+			}
+			return types.Tolerate(bcs[0], ts...)
 		}, true
 	case permutable:
 		return bc.code, func(bcs []types.Bytecoder) types.Bytecoder {
@@ -177,8 +172,8 @@ func (g *generator) collectTags(bcs []types.Bytecoder) {
 // walk adds Mutants of bcs, found at path, to g. Every Mutant is tolerated by
 // any of inScope, and swaps are also tolerated by any of the swapped elements'
 // own tolerances and by the group's, if non-nil.
-func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope []*Tolerance, group *Tolerance) {
-	add := func(i int, change Change, tolerances []*Tolerance, mutate func([]types.Bytecoder) error) {
+func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope []*types.Tolerance, group *types.Tolerance) {
+	add := func(i int, change types.Change, tolerances []*types.Tolerance, mutate func([]types.Bytecoder) error) {
 		g.mutants = append(g.mutants, Mutant{
 			Path:       slices.Clone(path),
 			Index:      i,
@@ -195,8 +190,8 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 		case specops.Code:
 			g.walk(bc, childPath, render(bc), inScope, nil)
 			continue
-		case tolerated:
-			g.walk(bc.Bytecoders(), childPath, ctx, slices.Concat(inScope, bc.pointers()), nil)
+		case types.Tolerated:
+			g.walk(bc.Bytecoders(), childPath, ctx, slices.Concat(inScope, bc.Tolerances()), nil)
 			continue
 		case permutable:
 			g.walk(bc.code, childPath, render(bc), inScope, bc.tolerance)
@@ -240,15 +235,15 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 	}
 }
 
-// ownTolerances returns the tolerances annotated on bc by [Tolerate], looking
+// ownTolerances returns the tolerances annotated on bc by [types.Tolerate], looking
 // through all annotations.
-func ownTolerances(bc types.Bytecoder) []*Tolerance {
-	var ts []*Tolerance
+func ownTolerances(bc types.Bytecoder) []*types.Tolerance {
+	var ts []*types.Tolerance
 	for {
 		switch b := bc.(type) {
-		case tolerated:
-			ts = append(ts, b.pointers()...)
-			bc = b.bc
+		case types.Tolerated:
+			ts = append(ts, b.Tolerances()...)
+			bc = b.Bytecoders()[0]
 		case swappable:
 			bc = b.bc
 		default:
@@ -276,13 +271,13 @@ func replaceAt(i int, ref types.Bytecoder, replace func(types.Bytecoder) (types.
 	}
 }
 
-// unwrap returns the Bytecoder annotated by [Tolerate] or [Swappable], or bc
+// unwrap returns the Bytecoder annotated by [types.Tolerate] or [Swappable], or bc
 // itself if it isn't annotated.
 func unwrap(bc types.Bytecoder) types.Bytecoder {
 	for {
 		switch b := bc.(type) {
-		case tolerated:
-			bc = b.bc
+		case types.Tolerated:
+			bc = b.Bytecoders()[0]
 		case swappable:
 			bc = b.bc
 		default:
@@ -556,8 +551,8 @@ func render(bc types.Bytecoder) string {
 			parts[i] = render(b)
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
-	case tolerated:
-		return render(bc.bc)
+	case types.Tolerated:
+		return render(bc.Bytecoders()[0])
 	case swappable:
 		return render(bc.bc)
 	case Swappables:

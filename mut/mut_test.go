@@ -125,11 +125,11 @@ func annotated() Code {
 			Fn(MSTORE, PUSH(32), CALLDATASIZE),
 		),
 		Fn(RETURN,
-			mut.Tolerate(PUSH(2), mut.ReplacedBy(PUSH(3)).Because("plus one")),
+			types.Tolerate(PUSH(2), mut.ReplacedBy(PUSH(3)).Because("plus one")),
 			mut.Fn(
-				mut.Swappable(mut.Tolerate(ADD, mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
+				mut.Swappable(types.Tolerate(ADD, mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
 					With(Fn(MLOAD, PUSH(64))).Because("swap"),
-				mut.Tolerate(Fn(ISZERO, CODESIZE), mut.ReplacedBy(mut.Any()).Because("anything within")),
+				types.Tolerate(Fn(ISZERO, CODESIZE), mut.ReplacedBy(mut.Any()).Because("anything within")),
 			),
 		),
 	}
@@ -161,7 +161,7 @@ func TestAnnotationsCompileIdentically(t *testing.T) {
 
 func TestTolerances(t *testing.T) {
 	ref := annotated()
-	declared := make(map[*mut.Tolerance]bool)
+	declared := make(map[*types.Tolerance]bool)
 	for _, tol := range mut.Tolerances(ref) {
 		declared[tol] = true
 	}
@@ -195,7 +195,7 @@ func TestTolerances(t *testing.T) {
 		"MLOAD → CALLDATALOAD":           "",
 	} {
 		if diff := cmp.Diff([]string{want}, got[change]); diff != "" {
-			t.Errorf("%T.Reason of %q diff (-want +got):\n%s", mut.Tolerance{}, change, diff)
+			t.Errorf("%T.Reason of %q diff (-want +got):\n%s", types.Tolerance{}, change, diff)
 		}
 	}
 }
@@ -203,8 +203,8 @@ func TestTolerances(t *testing.T) {
 func TestReplacedBy(t *testing.T) {
 	tests := []struct {
 		name   string
-		match  mut.Matcher
-		change mut.Change
+		match  types.Matcher
+		change types.Change
 		want   bool
 	}{
 		{

@@ -11,6 +11,7 @@ go_library(
     deps = [
         "//:specops",
         "//mut",
+        "//types",
     ],
 )
 
@@ -21,6 +22,7 @@ go_test(
         ":muttest",
         "//:specops",
         "//mut",
+        "//types",
         "@net_pgregory_rapid//:rapid",
     ],
 )

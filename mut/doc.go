@@ -1,12 +1,12 @@
 // Package mut provides mutation of [specops.Code].
 //
-// A [Mutant] is a copy of a Code with a single, small [Change], such as a
+// A [Mutant] is a copy of a Code with a single, small [types.Change], such as a
 // replaced opcode, an off-by-one pushed value, or a pair of swapped arguments.
 // A test that fails when run against a Mutant is said to have killed it, while
 // a Mutant that passes the test has survived and therefore indicates either a
 // gap in the test or a change that doesn't affect behaviour.
 //
-// Survival is accepted by annotating the Code with [Tolerate] or
+// Survival is accepted by annotating the Code with [types.Tolerate] or
 // [ToleratePermute], each with a reason. Annotations compile to the same
 // bytecode as the Code they annotate so can be used in production code, which
 // is why this package is separate from the test harness.

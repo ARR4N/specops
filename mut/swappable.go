@@ -37,7 +37,7 @@ func (s SwappableStart) With(next types.Bytecoder) SwappableNext {
 // tolerating a swap of its final pair of neighbours yet to be specified.
 type SwappableNext struct {
 	members    []types.Bytecoder
-	tolerances []*Tolerance
+	tolerances []*types.Tolerance
 }
 
 // Because tolerates a [Swap] of the final pair of neighbours, for the
@@ -45,7 +45,7 @@ type SwappableNext struct {
 func (n SwappableNext) Because(reason string) Swappables {
 	return Swappables{
 		members:    n.members,
-		tolerances: append(slices.Clone(n.tolerances), &Tolerance{Match: swapped{}, Reason: reason}),
+		tolerances: append(slices.Clone(n.tolerances), &types.Tolerance{Match: swapped{}, Reason: reason}),
 	}
 }
 
@@ -53,7 +53,7 @@ func (n SwappableNext) Because(reason string) Swappables {
 // tolerated [Swap] of each pair of neighbours.
 type Swappables struct {
 	members    []types.Bytecoder
-	tolerances []*Tolerance // tolerances[i] is for members i and i+1
+	tolerances []*types.Tolerance // tolerances[i] is for members i and i+1
 }
 
 var (
@@ -109,7 +109,7 @@ func (s Swappables) Bytecode() ([]byte, error) {
 // neighbours. A Bytecoder with two neighbours is annotated twice.
 type swappable struct {
 	bc        types.Bytecoder
-	tolerance *Tolerance
+	tolerance *types.Tolerance
 }
 
 var _ types.BytecodeHolder = swappable{}
@@ -123,9 +123,9 @@ func (s swappable) Bytecoders() []types.Bytecoder {
 }
 
 // sharedSwapTolerances returns the swap tolerances annotated on both a and b.
-func sharedSwapTolerances(a, b types.Bytecoder) []*Tolerance {
+func sharedSwapTolerances(a, b types.Bytecoder) []*types.Tolerance {
 	bs := swapTolerances(b)
-	var shared []*Tolerance
+	var shared []*types.Tolerance
 	for _, t := range swapTolerances(a) {
 		if slices.Contains(bs, t) {
 			shared = append(shared, t)
@@ -136,15 +136,15 @@ func sharedSwapTolerances(a, b types.Bytecoder) []*Tolerance {
 
 // swapTolerances returns the swap tolerances annotated on bc, looking through
 // all annotations.
-func swapTolerances(bc types.Bytecoder) []*Tolerance {
-	var ts []*Tolerance
+func swapTolerances(bc types.Bytecoder) []*types.Tolerance {
+	var ts []*types.Tolerance
 	for {
 		switch b := bc.(type) {
 		case swappable:
 			ts = append(ts, b.tolerance)
 			bc = b.bc
-		case tolerated:
-			bc = b.bc
+		case types.Tolerated:
+			bc = b.Bytecoders()[0]
 		default:
 			return ts
 		}
@@ -153,7 +153,7 @@ func swapTolerances(bc types.Bytecoder) []*Tolerance {
 
 type swapped struct{}
 
-func (swapped) Matches(c Change) bool {
+func (swapped) Matches(c types.Change) bool {
 	_, ok := c.(Swap)
 	return ok
 }

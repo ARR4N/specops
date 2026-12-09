@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/arr4n/specops/types"
 	"pgregory.net/rapid"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
@@ -168,13 +169,13 @@ func TestTestTolerances(t *testing.T) {
 		eqReason     = "EQ → LT"
 		unusedReason = "CALLVALUE → SUB"
 	)
-	withTolerance := func(tol mut.Tolerance) Code {
+	withTolerance := func(tol types.Tolerance) Code {
 		return Code{
 			Fn(MSTORE,
 				PUSH0,
 				Fn(
-					mut.Tolerate(EQ, mut.ReplacedBy(LT).Because(eqReason)),
-					Fn(ADD, mut.Tolerate(CALLVALUE, tol), PUSH(1)),
+					types.Tolerate(EQ, mut.ReplacedBy(LT).Because(eqReason)),
+					Fn(ADD, types.Tolerate(CALLVALUE, tol), PUSH(1)),
 					PUSH(42),
 				),
 			),
@@ -184,7 +185,7 @@ func TestTestTolerances(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		tolerance  mut.Tolerance
+		tolerance  types.Tolerance
 		wantErrors []string
 	}{
 		{
@@ -204,7 +205,7 @@ func TestTestTolerances(t *testing.T) {
 		},
 		{
 			name:       "nil matcher",
-			tolerance:  mut.Tolerance{Reason: "x"},
+			tolerance:  types.Tolerance{Reason: "x"},
 			wantErrors: []string{"nil Matcher"},
 		},
 	}
