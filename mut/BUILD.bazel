@@ -1,0 +1,37 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "mut",
+    srcs = [
+        "doc.go",
+        "mutants.go",
+        "splice.go",
+        "swappable.go",
+        "tolerate.go",
+    ],
+    importpath = "github.com/arr4n/specops/mut",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//:specops",
+        "//stack",
+        "//types",
+        "@com_github_ethereum_go_ethereum//core/vm",
+        "@com_github_holiman_uint256//:uint256",
+    ],
+)
+
+go_test(
+    name = "mut_test",
+    srcs = [
+        "mut_test.go",
+        "splice_test.go",
+        "swappable_test.go",
+    ],
+    deps = [
+        ":mut",
+        "//:specops",
+        "//types",
+        "@com_github_holiman_uint256//:uint256",
+        "@com_github_stretchr_testify//require",
+    ],
+)

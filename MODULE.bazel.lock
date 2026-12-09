@@ -1,6 +1,6 @@
 {
   "lockFileVersion": 3,
-  "moduleFileHash": "8645b013555f96277d790db2f4f7e253ced40a36f5e08543275b43538f6e1b05",
+  "moduleFileHash": "6f62b2c67c9c5b4e9dd07265ecf0e480e194279587a648f0068b80f8ed2b40eb",
   "flags": {
     "cmdRegistries": [
       "https://bcr.bazel.build/"
@@ -39,7 +39,7 @@
             {
               "tagName": "download",
               "attributeValues": {
-                "version": "1.21.0"
+                "version": "1.23.0"
               },
               "devDependency": false,
               "location": {
@@ -68,6 +68,8 @@
             "com_github_holiman_uint256": "com_github_holiman_uint256",
             "com_github_rivo_tview": "com_github_rivo_tview",
             "com_github_spf13_cobra": "com_github_spf13_cobra",
+            "com_github_stretchr_testify": "com_github_stretchr_testify",
+            "net_pgregory_rapid": "net_pgregory_rapid",
             "org_golang_x_sync": "org_golang_x_sync"
           },
           "devImports": [],
@@ -95,7 +97,7 @@
               "devDependency": false,
               "location": {
                 "file": "@@//:MODULE.bazel",
-                "line": 30,
+                "line": 32,
                 "column": 24
               }
             }
@@ -1827,9 +1829,9 @@
       "general": {
         "bzlTransitiveDigest": "A0gH5MSE6WBK+QRqp+nPrRZg9xNadGiczXum6UhsKPQ=",
         "accumulatedFileDigests": {
-          "@@//:go.mod": "c837f100515cb8d0bc60dd612753f27315f76d27184f5f1d2827d092cf458f97",
+          "@@//:go.mod": "947e89f62b5a976d2adf557e77b8bdd836996d61c5fe000a3fd9ab85f499343f",
           "@@rules_go~0.48.0//:go.sum": "d56fdb19b21a5f12bcf625c49432371ac39c2def0f564098fbda107f7c080f40",
-          "@@//:go.sum": "ed4d4f9557afd0d045c8d307d5702ab558dd4c7021424ca3084fbe5c31797e21",
+          "@@//:go.sum": "3d2177917cf569fa8342cfa1577ec003278e969442c1f3031d0a6dc905fad6e5",
           "@@gazelle~0.37.0//:go.mod": "3bdf577b31bd67ce2b7bc1c438077c421395278e79b2e95e8de7d7942d0297d7",
           "@@gazelle~0.37.0//:go.sum": "14df932fff1ea6aa2b9ac6ad53b8acf3d1cffe44e3375e75d1c4c9d2a86d3473",
           "@@rules_go~0.48.0//:go.mod": "de22304b720f7f61350ec1c9739de6c0a1b1103fd22bfeb6e92c6c843ddc6d6e"
@@ -2144,6 +2146,23 @@
               "version": "v1.7.0-rc.1"
             }
           },
+          "net_pgregory_rapid": {
+            "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
+            "ruleClassName": "go_repository",
+            "attributes": {
+              "name": "gazelle~0.37.0~go_deps~net_pgregory_rapid",
+              "importpath": "pgregory.net/rapid",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "build_extra_args": [],
+              "patches": [],
+              "patch_args": [],
+              "debug_mode": false,
+              "sum": "h1:vBvO0VSqti75J1jjYqpgPNBLKMd1+gxa9fYo7vk/Exc=",
+              "replace": "",
+              "version": "v1.3.0"
+            }
+          },
           "com_github_lucasb_eyer_go_colorful": {
             "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
             "ruleClassName": "go_repository",
@@ -2399,6 +2418,23 @@
               "sum": "h1:ng9scYS7az0Bk4OZLvrNXNSAO2Pxr1XXRAPyjhIx+Fk=",
               "replace": "",
               "version": "v0.6.1"
+            }
+          },
+          "in_gopkg_yaml_v3": {
+            "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
+            "ruleClassName": "go_repository",
+            "attributes": {
+              "name": "gazelle~0.37.0~go_deps~in_gopkg_yaml_v3",
+              "importpath": "gopkg.in/yaml.v3",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "build_extra_args": [],
+              "patches": [],
+              "patch_args": [],
+              "debug_mode": false,
+              "sum": "h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=",
+              "replace": "",
+              "version": "v3.0.1"
             }
           },
           "com_github_prometheus_client_model": {
@@ -2658,6 +2694,23 @@
               "version": "v0.0.15"
             }
           },
+          "com_github_pmezard_go_difflib": {
+            "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
+            "ruleClassName": "go_repository",
+            "attributes": {
+              "name": "gazelle~0.37.0~go_deps~com_github_pmezard_go_difflib",
+              "importpath": "github.com/pmezard/go-difflib",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "build_extra_args": [],
+              "patches": [],
+              "patch_args": [],
+              "debug_mode": false,
+              "sum": "h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=",
+              "replace": "",
+              "version": "v1.0.0"
+            }
+          },
           "com_github_bmatcuk_doublestar_v4": {
             "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
             "ruleClassName": "go_repository",
@@ -2675,21 +2728,21 @@
               "version": "v4.6.1"
             }
           },
-          "com_github_pmezard_go_difflib": {
+          "com_github_davecgh_go_spew": {
             "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
             "ruleClassName": "go_repository",
             "attributes": {
-              "name": "gazelle~0.37.0~go_deps~com_github_pmezard_go_difflib",
-              "importpath": "github.com/pmezard/go-difflib",
+              "name": "gazelle~0.37.0~go_deps~com_github_davecgh_go_spew",
+              "importpath": "github.com/davecgh/go-spew",
               "build_directives": [],
               "build_file_generation": "auto",
               "build_extra_args": [],
               "patches": [],
               "patch_args": [],
               "debug_mode": false,
-              "sum": "h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=",
+              "sum": "h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=",
               "replace": "",
-              "version": "v1.0.0"
+              "version": "v1.1.1"
             }
           },
           "org_golang_x_tools": {
@@ -2777,6 +2830,23 @@
               "sum": "h1:Ov1cvc58UF3b5XjBnZv7+opcTcQFZebYjWzi34vdm4Q=",
               "replace": "",
               "version": "v1.3.2"
+            }
+          },
+          "com_github_stretchr_testify": {
+            "bzlFile": "@@gazelle~0.37.0//internal:go_repository.bzl",
+            "ruleClassName": "go_repository",
+            "attributes": {
+              "name": "gazelle~0.37.0~go_deps~com_github_stretchr_testify",
+              "importpath": "github.com/stretchr/testify",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "build_extra_args": [],
+              "patches": [],
+              "patch_args": [],
+              "debug_mode": false,
+              "sum": "h1:HtqpIVDClZ4nwg75+f6Lvsy/wHu+3BoSGCbBAcpTsTg=",
+              "replace": "",
+              "version": "v1.9.0"
             }
           },
           "com_github_datadog_zstd": {
@@ -3167,7 +3237,9 @@
                 "com_github_holiman_uint256": "github.com/holiman/uint256",
                 "com_github_rivo_tview": "github.com/rivo/tview",
                 "com_github_spf13_cobra": "github.com/spf13/cobra",
+                "com_github_stretchr_testify": "github.com/stretchr/testify",
                 "org_golang_x_sync": "golang.org/x/sync",
+                "net_pgregory_rapid": "pgregory.net/rapid",
                 "com_github_datadog_zstd": "github.com/DataDog/zstd",
                 "com_github_microsoft_go_winio": "github.com/Microsoft/go-winio",
                 "com_github_stackexchange_wmi": "github.com/StackExchange/wmi",
@@ -3186,6 +3258,7 @@
                 "com_github_consensys_gnark_crypto": "github.com/consensys/gnark-crypto",
                 "com_github_crate_crypto_go_ipa": "github.com/crate-crypto/go-ipa",
                 "com_github_crate_crypto_go_kzg_4844": "github.com/crate-crypto/go-kzg-4844",
+                "com_github_davecgh_go_spew": "github.com/davecgh/go-spew",
                 "com_github_deckarep_golang_set_v2": "github.com/deckarep/golang-set/v2",
                 "com_github_decred_dcrd_dcrec_secp256k1_v4": "github.com/decred/dcrd/dcrec/secp256k1/v4",
                 "com_github_ethereum_c_kzg_4844": "github.com/ethereum/c-kzg-4844",
@@ -3209,6 +3282,7 @@
                 "com_github_mmcloughlin_addchain": "github.com/mmcloughlin/addchain",
                 "com_github_olekukonko_tablewriter": "github.com/olekukonko/tablewriter",
                 "com_github_pkg_errors": "github.com/pkg/errors",
+                "com_github_pmezard_go_difflib": "github.com/pmezard/go-difflib",
                 "com_github_prometheus_client_golang": "github.com/prometheus/client_golang",
                 "com_github_prometheus_client_model": "github.com/prometheus/client_model",
                 "com_github_prometheus_common": "github.com/prometheus/common",
@@ -3227,6 +3301,7 @@
                 "org_golang_x_term": "golang.org/x/term",
                 "org_golang_x_text": "golang.org/x/text",
                 "org_golang_google_protobuf": "google.golang.org/protobuf",
+                "in_gopkg_yaml_v3": "gopkg.in/yaml.v3",
                 "io_rsc_tmplfunc": "rsc.io/tmplfunc",
                 "com_github_golang_mock": "github.com/golang/mock",
                 "org_golang_x_net": "golang.org/x/net",
@@ -3238,7 +3313,6 @@
                 "com_github_bazelbuild_buildtools": "github.com/bazelbuild/buildtools",
                 "com_github_bmatcuk_doublestar_v4": "github.com/bmatcuk/doublestar/v4",
                 "com_github_fsnotify_fsnotify": "github.com/fsnotify/fsnotify",
-                "com_github_pmezard_go_difflib": "github.com/pmezard/go-difflib",
                 "org_golang_x_tools_go_vcs": "golang.org/x/tools/go/vcs",
                 "@rules_go~0.48.0": "github.com/bazelbuild/rules_go",
                 "@gazelle~0.37.0": "github.com/bazelbuild/bazel-gazelle"
@@ -3297,7 +3371,9 @@
             "com_github_holiman_uint256",
             "com_github_rivo_tview",
             "com_github_spf13_cobra",
-            "org_golang_x_sync"
+            "com_github_stretchr_testify",
+            "org_golang_x_sync",
+            "net_pgregory_rapid"
           ],
           "explicitRootModuleDirectDevDeps": [],
           "useAllRepos": "NO"
@@ -3406,6 +3482,24 @@
         "accumulatedFileDigests": {},
         "envVariables": {},
         "generatedRepoSpecs": {
+          "arr4n_specops__download_0": {
+            "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
+            "ruleClassName": "go_download_sdk_rule",
+            "attributes": {
+              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0",
+              "goos": "",
+              "goarch": "",
+              "sdks": {},
+              "experiments": [],
+              "patches": [],
+              "patch_strip": 0,
+              "urls": [
+                "https://dl.google.com/go/{}"
+              ],
+              "version": "1.23.0",
+              "strip_prefix": "go"
+            }
+          },
           "rules_go__download_0_darwin_arm64": {
             "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
             "ruleClassName": "go_download_sdk_rule",
@@ -3440,6 +3534,20 @@
                 "https://dl.google.com/go/{}"
               ],
               "version": "1.21.8"
+            }
+          },
+          "arr4n_specops__download_0_windows_arm64": {
+            "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
+            "ruleClassName": "go_download_sdk_rule",
+            "attributes": {
+              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_windows_arm64",
+              "goos": "windows",
+              "goarch": "arm64",
+              "sdks": {},
+              "urls": [
+                "https://dl.google.com/go/{}"
+              ],
+              "version": "1.23.0"
             }
           },
           "go_toolchains": {
@@ -3518,12 +3626,12 @@
                 "remote"
               ],
               "sdk_versions": [
-                "1.21.0",
-                "1.21.0",
-                "1.21.0",
-                "1.21.0",
-                "1.21.0",
-                "1.21.0",
+                "1.23.0",
+                "1.23.0",
+                "1.23.0",
+                "1.23.0",
+                "1.23.0",
+                "1.23.0",
                 "1.21.8",
                 "1.21.8",
                 "1.21.8",
@@ -3531,36 +3639,6 @@
                 "1.21.8",
                 "1.21.8"
               ]
-            }
-          },
-          "io_bazel_rules_nogo": {
-            "bzlFile": "@@rules_go~0.48.0//go/private:nogo.bzl",
-            "ruleClassName": "go_register_nogo",
-            "attributes": {
-              "name": "rules_go~0.48.0~go_sdk~io_bazel_rules_nogo",
-              "nogo": "@io_bazel_rules_go//:default_nogo",
-              "includes": [
-                "'@@//:__subpackages__'"
-              ],
-              "excludes": []
-            }
-          },
-          "arr4n_specops__download_0": {
-            "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
-            "ruleClassName": "go_download_sdk_rule",
-            "attributes": {
-              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0",
-              "goos": "",
-              "goarch": "",
-              "sdks": {},
-              "experiments": [],
-              "patches": [],
-              "patch_strip": 0,
-              "urls": [
-                "https://dl.google.com/go/{}"
-              ],
-              "version": "1.21.0",
-              "strip_prefix": "go"
             }
           },
           "arr4n_specops__download_0_linux_arm64": {
@@ -3574,7 +3652,19 @@
               "urls": [
                 "https://dl.google.com/go/{}"
               ],
-              "version": "1.21.0"
+              "version": "1.23.0"
+            }
+          },
+          "io_bazel_rules_nogo": {
+            "bzlFile": "@@rules_go~0.48.0//go/private:nogo.bzl",
+            "ruleClassName": "go_register_nogo",
+            "attributes": {
+              "name": "rules_go~0.48.0~go_sdk~io_bazel_rules_nogo",
+              "nogo": "@io_bazel_rules_go//:default_nogo",
+              "includes": [
+                "'@@//:__subpackages__'"
+              ],
+              "excludes": []
             }
           },
           "rules_go__download_0_windows_arm64": {
@@ -3605,20 +3695,6 @@
               "version": "1.21.8"
             }
           },
-          "arr4n_specops__download_0_darwin_arm64": {
-            "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
-            "ruleClassName": "go_download_sdk_rule",
-            "attributes": {
-              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_darwin_arm64",
-              "goos": "darwin",
-              "goarch": "arm64",
-              "sdks": {},
-              "urls": [
-                "https://dl.google.com/go/{}"
-              ],
-              "version": "1.21.0"
-            }
-          },
           "go_default_sdk": {
             "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
             "ruleClassName": "go_download_sdk_rule",
@@ -3637,18 +3713,18 @@
               "strip_prefix": "go"
             }
           },
-          "arr4n_specops__download_0_windows_arm64": {
+          "arr4n_specops__download_0_windows_amd64": {
             "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
             "ruleClassName": "go_download_sdk_rule",
             "attributes": {
-              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_windows_arm64",
+              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_windows_amd64",
               "goos": "windows",
-              "goarch": "arm64",
+              "goarch": "amd64",
               "sdks": {},
               "urls": [
                 "https://dl.google.com/go/{}"
               ],
-              "version": "1.21.0"
+              "version": "1.23.0"
             }
           },
           "arr4n_specops__download_0_darwin_amd64": {
@@ -3662,21 +3738,21 @@
               "urls": [
                 "https://dl.google.com/go/{}"
               ],
-              "version": "1.21.0"
+              "version": "1.23.0"
             }
           },
-          "arr4n_specops__download_0_windows_amd64": {
+          "arr4n_specops__download_0_darwin_arm64": {
             "bzlFile": "@@rules_go~0.48.0//go/private:sdk.bzl",
             "ruleClassName": "go_download_sdk_rule",
             "attributes": {
-              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_windows_amd64",
-              "goos": "windows",
-              "goarch": "amd64",
+              "name": "rules_go~0.48.0~go_sdk~arr4n_specops__download_0_darwin_arm64",
+              "goos": "darwin",
+              "goarch": "arm64",
               "sdks": {},
               "urls": [
                 "https://dl.google.com/go/{}"
               ],
-              "version": "1.21.0"
+              "version": "1.23.0"
             }
           },
           "rules_go__download_0_windows_amd64": {

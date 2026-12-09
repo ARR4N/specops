@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "muttest",
+    srcs = [
+        "doc.go",
+        "run.go",
+    ],
+    importpath = "github.com/arr4n/specops/mut/muttest",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//:specops",
+        "//mut",
+    ],
+)
+
+go_test(
+    name = "muttest_test",
+    srcs = ["muttest_test.go"],
+    deps = [
+        ":muttest",
+        "//:specops",
+        "//mut",
+        "@com_github_stretchr_testify//require",
+        "@net_pgregory_rapid//:rapid",
+    ],
+)
