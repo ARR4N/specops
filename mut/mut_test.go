@@ -125,11 +125,11 @@ func annotated() Code {
 			Fn(MSTORE, PUSH(32), CALLDATASIZE),
 		),
 		Fn(RETURN,
-			types.Tolerate(PUSH(2), mut.ReplacedBy(PUSH(3)).Because("plus one")),
+			PUSH(2).Tolerate(mut.ReplacedBy(PUSH(3)).Because("plus one")),
 			mut.Fn(
-				mut.Swappable(types.Tolerate(ADD, mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
+				mut.Swappable(ADD.Tolerate(mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
 					With(Fn(MLOAD, PUSH(64))).Because("swap"),
-				types.Tolerate(Fn(ISZERO, CODESIZE), mut.ReplacedBy(mut.Any()).Because("anything within")),
+				Fn(ISZERO, CODESIZE).Tolerate(mut.ReplacedBy(mut.Any()).Because("anything within")),
 			),
 		),
 	}

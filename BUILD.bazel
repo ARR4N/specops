@@ -23,6 +23,7 @@ go_library(
         "specops.go",
         "stack.go",
         "tags.go",
+        "tolerate.go",
     ],
     importpath = "github.com/arr4n/specops",
     visibility = ["//visibility:public"],

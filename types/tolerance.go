@@ -60,3 +60,8 @@ func (t tolerated) Tolerances() []*Tolerance {
 	}
 	return ps
 }
+
+// Tolerate is equivalent to [Tolerate](o, ts...).
+func (o OpCode) Tolerate(ts ...Tolerance) Tolerated {
+	return Tolerate(o, ts...)
+}

@@ -174,8 +174,8 @@ func TestTestTolerances(t *testing.T) {
 			Fn(MSTORE,
 				PUSH0,
 				Fn(
-					types.Tolerate(EQ, mut.ReplacedBy(LT).Because(eqReason)),
-					Fn(ADD, types.Tolerate(CALLVALUE, tol), PUSH(1)),
+					EQ.Tolerate(mut.ReplacedBy(LT).Because(eqReason)),
+					Fn(ADD, CALLVALUE.Tolerate(tol), PUSH(1)),
 					PUSH(42),
 				),
 			),

@@ -6,7 +6,8 @@
 // a Mutant that passes the test has survived and therefore indicates either a
 // gap in the test or a change that doesn't affect behaviour.
 //
-// Survival is accepted by annotating the Code with [types.Tolerate] or
+// Survival is accepted by annotating the Code with [types.Tolerate], or the
+// equivalent Tolerate() method of OpCodes, [specops.PUSH], etc., or with
 // [ToleratePermute], each with a reason. Annotations compile to the same
 // bytecode as the Code they annotate so can be used in production code, which
 // is why this package is separate from the test harness.
