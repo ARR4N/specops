@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/arr4n/specops/types"
-	"github.com/stretchr/testify/require"
+	"github.com/google/go-cmp/cmp"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
 
@@ -64,10 +64,16 @@ func TestSplice(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			want, err := tt.want.Compile()
-			require.NoError(t, err, "Compile() of plain Code")
+			if err != nil {
+				t.Fatalf("%T.Compile() of plain Code error %v", tt.want, err)
+			}
 			got, err := tt.got.Compile()
-			require.NoError(t, err, "Compile() of spliced Code")
-			require.Equal(t, want, got, "Compile() of spliced vs plain Code")
+			if err != nil {
+				t.Fatalf("%T.Compile() of spliced Code error %v", tt.got, err)
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("%T.Compile() diff (-plain +spliced):\n%s", tt.got, diff)
+			}
 		})
 	}
 }

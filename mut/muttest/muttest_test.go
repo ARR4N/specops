@@ -1,13 +1,14 @@
 package muttest_test
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"pgregory.net/rapid"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
@@ -46,7 +47,14 @@ func TestTest(t *testing.T) {
 
 	ref := code()
 	orig, err := ref.Compile()
-	require.NoError(t, err, "Compile() reference")
+	if err != nil {
+		t.Fatalf("%T.Compile() of reference error %v", ref, err)
+	}
+	fatalIfModified := func(t muttest.TB, got []byte) {
+		if !bytes.Equal(orig, got) {
+			t.Fatalf("Bytecode got %#x; want %#x", got, orig)
+		}
+	}
 
 	tests := []struct {
 		name       string
@@ -55,17 +63,15 @@ func TestTest(t *testing.T) {
 		wantErrors bool
 	}{
 		{
-			name: "require",
-			test: func(t muttest.TB, got []byte) {
-				require.Equal(t, orig, got)
-			},
+			name: "Fatalf",
+			test: fatalIfModified,
 			want: muttest.Killed,
 		},
 		{
 			name: "rapid",
 			test: func(t muttest.TB, got []byte) {
 				rapid.Check(t, func(t *rapid.T) {
-					require.Equal(t, orig, got)
+					fatalIfModified(t, got)
 				})
 			},
 			want: muttest.Killed,
@@ -104,14 +110,23 @@ func TestTest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := &errorRecorder{T: t}
 			results := muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
+				// Not t.Fatalf() as this is a different goroutine.
 				mutant, err := m.Apply(ref)
-				require.NoErrorf(t, err, "%v.Apply(<reference>)", m)
+				if err != nil {
+					t.Errorf("%v.Apply(<reference>) error %v", m, err)
+					return
+				}
 				bc, err := mutant.Compile()
-				require.NoErrorf(t, err, "%v.Apply(<reference>).Compile()", m)
+				if err != nil {
+					t.Errorf("%v.Apply(<reference>).Compile() error %v", m, err)
+					return
+				}
 				tt.test(tb, bc)
 			})
-			requireStatuses(t, results, tt.want)
-			require.Equalf(t, tt.wantErrors, len(rec.errors) > 0, "%T.Errorf() called; got %q", t, rec.errors)
+			checkStatuses(t, results, tt.want)
+			if got := len(rec.errors) > 0; got != tt.wantErrors {
+				t.Errorf("%T.Errorf() called = %t; want %t; calls: %q", t, got, tt.wantErrors, rec.errors)
+			}
 		})
 	}
 
@@ -122,12 +137,14 @@ func TestTest(t *testing.T) {
 			_, err := m.Apply(other)
 			tb.Errorf("%v.Apply(<different structure>) returned %v; MUST end test", m, err)
 		})
-		requireStatuses(t, results, muttest.ApplyFailed)
-		require.NotEmptyf(t, rec.errors, "%T.Errorf() calls", t)
+		checkStatuses(t, results, muttest.ApplyFailed)
+		if len(rec.errors) == 0 {
+			t.Errorf("%T.Errorf() not called", t)
+		}
 	})
 }
 
-func requireStatuses(t *testing.T, results []muttest.Result, want muttest.Status) {
+func checkStatuses(t *testing.T, results []muttest.Result, want muttest.Status) {
 	t.Helper()
 	var tested int
 	for _, r := range results {
@@ -136,9 +153,13 @@ func requireStatuses(t *testing.T, results []muttest.Result, want muttest.Status
 			continue
 		}
 		tested++
-		require.Equalf(t, want, r.Status, "%v", r.Mutant)
+		if r.Status != want {
+			t.Errorf("%v status got %v; want %v", r.Mutant, r.Status, want)
+		}
 	}
-	require.NotZero(t, tested, "tested mutants")
+	if tested == 0 {
+		t.Error("No mutants tested")
+	}
 }
 
 func TestTestTolerances(t *testing.T) {
@@ -204,14 +225,18 @@ func TestTestTolerances(t *testing.T) {
 					tolerated = append(tolerated, r.Tolerance.Reason)
 				}
 			}
-			require.Containsf(t, tolerated, eqReason, "%T.Tolerance.Reason of %s results", muttest.Result{}, muttest.Tolerated)
+			if !slices.Contains(tolerated, eqReason) {
+				t.Errorf("%T.Tolerance.Reason of %v results %q; missing %q", muttest.Result{}, muttest.Tolerated, tolerated, eqReason)
+			}
 
 			errs := strings.Join(rec.errors, "\n")
-			if len(tt.wantErrors) == 0 {
-				require.Emptyf(t, rec.errors, "%T.Errorf() calls", t)
+			if len(tt.wantErrors) == 0 && len(rec.errors) > 0 {
+				t.Errorf("%T.Errorf() calls %q; want none", t, rec.errors)
 			}
 			for _, want := range tt.wantErrors {
-				require.Containsf(t, errs, want, "%T.Errorf() calls", t)
+				if !strings.Contains(errs, want) {
+					t.Errorf("%T.Errorf() calls %q; missing %q", t, rec.errors, want)
+				}
 			}
 		})
 	}
@@ -220,11 +245,17 @@ func TestTestTolerances(t *testing.T) {
 func setFlag(t *testing.T, name, value string) {
 	t.Helper()
 	f := flag.Lookup(name)
-	require.NotNilf(t, f, "flag.Lookup(%q)", name)
+	if f == nil {
+		t.Fatalf("flag.Lookup(%q) got nil", name)
+	}
 	old := f.Value.String()
-	require.NoErrorf(t, flag.Set(name, value), "flag.Set(%q, %q)", name, value)
+	if err := flag.Set(name, value); err != nil {
+		t.Fatalf("flag.Set(%q, %q) error %v", name, value, err)
+	}
 	t.Cleanup(func() {
-		require.NoErrorf(t, flag.Set(name, old), "flag.Set(%q, %q)", name, old)
+		if err := flag.Set(name, old); err != nil {
+			t.Errorf("flag.Set(%q, %q) error %v", name, old, err)
+		}
 	})
 }
 
@@ -254,6 +285,10 @@ func TestTestSwappableUnusedPair(t *testing.T) {
 	})
 
 	errs := strings.Join(rec.errors, "\n")
-	require.Containsf(t, errs, unused, "%T.Errorf() calls", t)
-	require.NotContainsf(t, errs, used, "%T.Errorf() calls", t)
+	if !strings.Contains(errs, unused) {
+		t.Errorf("%T.Errorf() calls %q; missing %q", t, rec.errors, unused)
+	}
+	if strings.Contains(errs, used) {
+		t.Errorf("%T.Errorf() calls %q; contains %q", t, rec.errors, used)
+	}
 }

@@ -24,7 +24,6 @@ use_repo(
     "com_github_holiman_uint256",
     "com_github_rivo_tview",
     "com_github_spf13_cobra",
-    "com_github_stretchr_testify",
     "net_pgregory_rapid",
     "org_golang_x_sync",
 )

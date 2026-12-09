@@ -21,7 +21,6 @@ go_test(
         ":muttest",
         "//:specops",
         "//mut",
-        "@com_github_stretchr_testify//require",
         "@net_pgregory_rapid//:rapid",
     ],
 )

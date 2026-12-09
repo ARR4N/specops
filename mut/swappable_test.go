@@ -3,7 +3,7 @@ package mut_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/google/go-cmp/cmp"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
 
@@ -35,10 +35,16 @@ func TestSwappableCompilesIdentically(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			want, err := tt.want.Compile()
-			require.NoError(t, err, "Compile() of plain Code")
+			if err != nil {
+				t.Fatalf("%T.Compile() of plain Code error %v", tt.want, err)
+			}
 			got, err := tt.got.Compile()
-			require.NoError(t, err, "Compile() of Code with Swappable")
-			require.Equal(t, want, got, "Compile() with vs without Swappable")
+			if err != nil {
+				t.Fatalf("%T.Compile() of Code with Swappable error %v", tt.got, err)
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("%T.Compile() diff (-without +with Swappable):\n%s", tt.got, diff)
+			}
 		})
 	}
 }
@@ -114,7 +120,9 @@ func TestSwappablePairs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := reasons(t, tt.code)
 			for change, want := range tt.want {
-				require.Equalf(t, []string{want}, got[change], "%T.Reason of %q", mut.Tolerance{}, change)
+				if diff := cmp.Diff([]string{want}, got[change]); diff != "" {
+					t.Errorf("%T.Reason of %q diff (-want +got):\n%s", mut.Tolerance{}, change, diff)
+				}
 			}
 		})
 	}
@@ -132,5 +140,8 @@ func TestSwappableTolerances(t *testing.T) {
 	for _, tol := range mut.Tolerances(c) {
 		got = append(got, tol.Reason)
 	}
-	require.Equal(t, []string{"second", "first"}, got, "mut.Tolerances() reasons, in bytecode order")
+	want := []string{"second", "first"} // bytecode order
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("mut.Tolerances() reasons diff (-want +got):\n%s", diff)
+	}
 }

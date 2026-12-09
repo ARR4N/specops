@@ -2,11 +2,12 @@ package mut_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"github.com/arr4n/specops/types"
+	"github.com/google/go-cmp/cmp"
 	"github.com/holiman/uint256"
-	"github.com/stretchr/testify/require"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
 
@@ -23,20 +24,28 @@ func code() Code {
 func TestMutants(t *testing.T) {
 	ref := code()
 	orig, err := ref.Compile()
-	require.NoError(t, err, "Compile() reference")
+	if err != nil {
+		t.Fatalf("%T.Compile() of reference error %v", ref, err)
+	}
 
 	var changes []string
 	for _, m := range mut.Mutants(ref) {
 		changes = append(changes, m.Change.String())
 		mutant, err := m.Apply(ref)
-		require.NoErrorf(t, err, "%v.Apply(<reference>)", m)
+		if err != nil {
+			t.Fatalf("%v.Apply(<reference>) error %v", m, err)
+		}
 
 		got, err := ref.Compile()
-		require.NoError(t, err, "Compile() reference after Apply()")
-		require.Equalf(t, orig, got, "reference bytecode after %v.Apply(); MUST NOT be modified", m)
+		if err != nil {
+			t.Fatalf("%T.Compile() of reference after %v.Apply() error %v", ref, m, err)
+		}
+		if diff := cmp.Diff(orig, got); diff != "" {
+			t.Fatalf("Reference bytecode modified by %v.Apply(); diff (-want +got):\n%s", m, diff)
+		}
 
-		if bc, err := mutant.Compile(); err == nil {
-			require.Falsef(t, bytes.Equal(orig, bc), "%v compiles to the reference bytecode", m)
+		if bc, err := mutant.Compile(); err == nil && bytes.Equal(orig, bc) {
+			t.Errorf("%v compiles to the reference bytecode", m)
 		}
 	}
 
@@ -46,9 +55,14 @@ func TestMutants(t *testing.T) {
 		"PUSH(0x2a) → PUSH(0x2b)",
 		"RETURN → REVERT",
 	} {
-		require.Containsf(t, changes, want, "%T.Change values", mut.Mutant{})
+		if !slices.Contains(changes, want) {
+			t.Errorf("%T.Change values %q; missing %q", mut.Mutant{}, changes, want)
+		}
 	}
-	require.NotContainsf(t, changes, "swap PUSH(0x2a) ↔ CALLVALUE", "%T.Change values; swapping commutative operands is an equivalent mutation", mut.Mutant{})
+	// Swapping commutative operands is an equivalent mutation.
+	if unwanted := "swap PUSH(0x2a) ↔ CALLVALUE"; slices.Contains(changes, unwanted) {
+		t.Errorf("%T.Change values %q; contains %q", mut.Mutant{}, changes, unwanted)
+	}
 }
 
 func TestApplyStructureMismatch(t *testing.T) {
@@ -80,8 +94,9 @@ func TestApplyStructureMismatch(t *testing.T) {
 			continue // relabel() doesn't change nesting types
 		}
 
-		_, err := m.Apply(mismatched)
-		require.Errorf(t, err, "%v.Apply(<same nesting, different element types>)", m)
+		if _, err := m.Apply(mismatched); err == nil {
+			t.Errorf("%v.Apply(<same nesting, different element types>) got nil error; want non-nil", m)
+		}
 	}
 }
 
@@ -132,10 +147,16 @@ func TestAnnotationsCompileIdentically(t *testing.T) {
 		),
 	}
 	want, err := plain.Compile()
-	require.NoError(t, err, "Compile() without annotations")
+	if err != nil {
+		t.Fatalf("%T.Compile() without annotations error %v", plain, err)
+	}
 	got, err := annotated().Compile()
-	require.NoError(t, err, "Compile() with annotations")
-	require.Equal(t, want, got, "Compile() with and without annotations")
+	if err != nil {
+		t.Fatalf("%T.Compile() with annotations error %v", plain, err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("%T.Compile() diff (-without +with annotations):\n%s", plain, diff)
+	}
 }
 
 func TestTolerances(t *testing.T) {
@@ -144,13 +165,17 @@ func TestTolerances(t *testing.T) {
 	for _, tol := range mut.Tolerances(ref) {
 		declared[tol] = true
 	}
-	require.Lenf(t, declared, 5, "mut.Tolerances(...)")
+	if got, want := len(declared), 5; got != want {
+		t.Fatalf("len(mut.Tolerances(...)) got %d; want %d", got, want)
+	}
 
 	got := make(map[string][]string)
 	for _, m := range mut.Mutants(ref) {
 		reason := ""
 		if tol, ok := m.Tolerance(); ok {
-			require.Truef(t, declared[tol], "%v.Tolerance() returned %T not in mut.Tolerances()", m, tol)
+			if !declared[tol] {
+				t.Errorf("%v.Tolerance() returned %T not in mut.Tolerances()", m, tol)
+			}
 			reason = tol.Reason
 		}
 		got[m.Change.String()] = append(got[m.Change.String()], reason)
@@ -169,7 +194,9 @@ func TestTolerances(t *testing.T) {
 		"ISZERO → <removed>":             "anything within",
 		"MLOAD → CALLDATALOAD":           "",
 	} {
-		require.Equalf(t, []string{want}, got[change], "%T.Reason of %q", mut.Tolerance{}, change)
+		if diff := cmp.Diff([]string{want}, got[change]); diff != "" {
+			t.Errorf("%T.Reason of %q diff (-want +got):\n%s", mut.Tolerance{}, change, diff)
+		}
 	}
 }
 
@@ -250,12 +277,15 @@ func TestReplacedBy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			require.Equalf(t, tt.want, tt.match.Matches(tt.change), "%T.Matches(%v)", tt.match, tt.change)
+			if got := tt.match.Matches(tt.change); got != tt.want {
+				t.Errorf("%T.Matches(%v) got %t; want %t", tt.match, tt.change, got, tt.want)
+			}
 		})
 	}
 }
 
 func TestAnyDoesNotCompile(t *testing.T) {
-	_, err := Code{mut.Any()}.Compile()
-	require.Errorf(t, err, "%T{mut.Any()}.Compile()", Code{})
+	if _, err := (Code{mut.Any()}).Compile(); err == nil {
+		t.Errorf("%T{mut.Any()}.Compile() got nil error; want non-nil", Code{})
+	}
 }

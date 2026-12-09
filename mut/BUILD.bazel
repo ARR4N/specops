@@ -31,7 +31,7 @@ go_test(
         ":mut",
         "//:specops",
         "//types",
+        "@com_github_google_go_cmp//cmp",
         "@com_github_holiman_uint256//:uint256",
-        "@com_github_stretchr_testify//require",
     ],
 )
