@@ -37,14 +37,13 @@ func (c Code) Bytecoders() []types.Bytecoder {
 	return []types.Bytecoder(c)
 }
 
-// Fn returns a Bytecoder that returns the concatenation of the *reverse* of
-// bcs. This allows for a more human-readable syntax akin to a function call
+// Fn returns Code that is the *reverse* of bcs. This allows for a more human-readable syntax akin to a function call
 // (hence the name). Fn is similar to Yul except that "return" values are left
 // on the stack to be used by later Fn()s (or raw bytecode).
 //
-// Although the returned BytecodeHolder can contain JUMPDESTs, they're hard to
-// reason about so should be used with care.
-func Fn(bcs ...types.Bytecoder) types.BytecodeHolder {
+// Although the returned Code can contain JUMPDESTs, they're hard to reason
+// about so should be used with care.
+func Fn(bcs ...types.Bytecoder) Code {
 	c := Code(bcs)
 	for i, n := 0, len(c); i < n/2; i++ {
 		j := n - i - 1
@@ -79,10 +78,35 @@ type bytesPusher []byte
 
 func (p bytesPusher) ToPush() []byte { return []byte(p) }
 
+// A Pusher is the PUSH<n> Bytecoder returned by [PUSH].
+type Pusher struct {
+	bc types.Bytecoder
+}
+
+var _ types.BytecodeHolder = Pusher{}
+
+// Bytecode returns the bytecode of the PUSH<n>, which is an error if it pushes
+// a JUMPDEST or Label; use Code.Compile() instead.
+func (p Pusher) Bytecode() ([]byte, error) {
+	return p.bc.Bytecode()
+}
+
+// Bytecoders returns the single Bytecoder that p pushes.
+func (p Pusher) Bytecoders() []types.Bytecoder {
+	return []types.Bytecoder{p.bc}
+}
+
 // PUSH returns a PUSH<n> Bytecoder appropriate for the type. It panics if v is
 // negative. A string refers to the respective JUMPDEST or Label while a
 // []string refers to a concatenation of the same (e.g. a JUMP table).
 func PUSH[P interface {
+	int | uint64 | common.Address | common.Hash | uint256.Int | byte | []byte | JUMPDEST | []JUMPDEST | Label | []Label | string | []string
+}](v P,
+) Pusher {
+	return Pusher{push(v)}
+}
+
+func push[P interface {
 	int | uint64 | common.Address | common.Hash | uint256.Int | byte | []byte | JUMPDEST | []JUMPDEST | Label | []Label | string | []string
 }](v P,
 ) types.Bytecoder {

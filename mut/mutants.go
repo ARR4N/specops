@@ -114,6 +114,12 @@ func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytec
 	switch bc := bc.(type) {
 	case specops.Code:
 		return bc, func(bcs []types.Bytecoder) types.Bytecoder { return specops.Code(bcs) }, true
+	case specops.Pusher:
+		// A Pusher can't be rebuilt but a Code of its contents compiles
+		// identically.
+		return bc.Bytecoders(), func(bcs []types.Bytecoder) types.Bytecoder {
+			return specops.Code(bcs)
+		}, true
 	case types.Tolerated:
 		return bc.Bytecoders(), func(bcs []types.Bytecoder) types.Bytecoder {
 			ts := make([]types.Tolerance, len(bc.Tolerances()))
@@ -189,6 +195,9 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 		switch bc := bc.(type) {
 		case specops.Code:
 			g.walk(bc, childPath, render(bc), inScope, nil)
+			continue
+		case specops.Pusher:
+			g.walk(bc.Bytecoders(), childPath, ctx, inScope, nil)
 			continue
 		case types.Tolerated:
 			g.walk(bc.Bytecoders(), childPath, ctx, slices.Concat(inScope, bc.Tolerances()), nil)
@@ -271,11 +280,13 @@ func replaceAt(i int, ref types.Bytecoder, replace func(types.Bytecoder) (types.
 	}
 }
 
-// unwrap returns the Bytecoder annotated by [types.Tolerate] or [Swappable], or bc
-// itself if it isn't annotated.
+// unwrap returns the Bytecoder pushed by a [specops.Pusher] or annotated by
+// [types.Tolerate] or [Swappable], or bc itself if it isn't any of these.
 func unwrap(bc types.Bytecoder) types.Bytecoder {
 	for {
 		switch b := bc.(type) {
+		case specops.Pusher:
+			bc = b.Bytecoders()[0]
 		case types.Tolerated:
 			bc = b.Bytecoders()[0]
 		case swappable:
@@ -551,6 +562,8 @@ func render(bc types.Bytecoder) string {
 			parts[i] = render(b)
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
+	case specops.Pusher:
+		return render(bc.Bytecoders()[0])
 	case types.Tolerated:
 		return render(bc.Bytecoders()[0])
 	case swappable:
