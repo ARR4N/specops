@@ -260,7 +260,7 @@ func setFlag(t *testing.T, name, value string) {
 	})
 }
 
-func TestTestSwappableUnusedPair(t *testing.T) {
+func TestTestSwappedWithNextUnused(t *testing.T) {
 	const (
 		used   = "SUB and CALLVALUE"
 		unused = "CALLVALUE and CALLDATASIZE"
@@ -270,9 +270,9 @@ func TestTestSwappableUnusedPair(t *testing.T) {
 		Fn(MSTORE,
 			PUSH0,
 			Fn(
-				mut.Swappable(SUB).
-					With(CALLVALUE).Because(used).
-					With(CALLDATASIZE).Because(unused),
+				SUB.Tolerate(mut.SwappedWithNext().Because(used)),
+				CALLVALUE.Tolerate(mut.SwappedWithNext().Because(unused)),
+				CALLDATASIZE,
 			),
 		),
 		Fn(RETURN, PUSH0, PUSH(32)),

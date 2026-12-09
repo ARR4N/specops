@@ -7,6 +7,11 @@ func (c Code) Tolerate(ts ...types.Tolerance) types.Tolerated {
 	return types.Tolerate(c, ts...)
 }
 
+// Tolerate is equivalent to [types.Tolerate](r, ts...).
+func (r Reversed) Tolerate(ts ...types.Tolerance) types.Tolerated {
+	return types.Tolerate(r, ts...)
+}
+
 // Tolerate is equivalent to [types.Tolerate](p, ts...).
 func (p Pusher) Tolerate(ts ...types.Tolerance) types.Tolerated {
 	return types.Tolerate(p, ts...)

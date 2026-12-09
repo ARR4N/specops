@@ -38,32 +38,33 @@ func (c Code) Bytecoders() []types.Bytecoder {
 	return []types.Bytecoder(c)
 }
 
-// Fn returns Code that is the *reverse* of bcs, after every [types.Splicer] is
-// recursively replaced by its spliced Bytecoders, which are therefore reversed
-// individually. This allows for a more human-readable syntax akin to a function call
-// (hence the name). Fn is similar to Yul except that "return" values are left
-// on the stack to be used by later Fn()s (or raw bytecode).
+// Fn returns bcs, which compile in *reverse* order. This allows for a more
+// human-readable syntax akin to a function call (hence the name). Fn is similar
+// to Yul except that "return" values are left on the stack to be used by later
+// Fn()s (or raw bytecode).
 //
-// Although the returned Code can contain JUMPDESTs, they're hard to reason
+// Although the returned value can contain JUMPDESTs, they're hard to reason
 // about so should be used with care.
-func Fn(bcs ...types.Bytecoder) Code {
-	c := Code(spliceArgs(bcs))
-	slices.Reverse(c)
-	return c
+func Fn(bcs ...types.Bytecoder) Reversed {
+	return Reversed(slices.Clone(bcs))
 }
 
-// spliceArgs returns a new slice of bcs, with every Splicer recursively replaced
-// by its spliced Bytecoders.
-func spliceArgs(bcs []types.Bytecoder) []types.Bytecoder {
-	out := make([]types.Bytecoder, 0, len(bcs))
-	for _, bc := range bcs {
-		if s, ok := bc.(types.Splicer); ok {
-			out = append(out, spliceArgs(s.Splice())...)
-			continue
-		}
-		out = append(out, bc)
-	}
-	return out
+// Reversed is a sequence of Bytecoders, as returned by [Fn], in the order that
+// they were written. It compiles in the reverse order.
+type Reversed []types.Bytecoder
+
+var _ types.BytecodeHolder = Reversed(nil)
+
+// Bytecode always returns an error; use Code.Compile() instead.
+func (r Reversed) Bytecode() ([]byte, error) {
+	return nil, fmt.Errorf("call to %T.Bytecode()", r)
+}
+
+// Bytecoders returns a reversed copy of r, in the order in which it compiles.
+func (r Reversed) Bytecoders() []types.Bytecoder {
+	bcs := slices.Clone([]types.Bytecoder(r))
+	slices.Reverse(bcs)
+	return bcs
 }
 
 // Raw is a Bytecoder that bypasses all compiler checks and simply appends its

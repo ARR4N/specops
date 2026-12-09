@@ -75,12 +75,3 @@ func (p pusher) Bytecode() ([]byte, error) {
 		buf[n-size:]...,
 	), nil
 }
-
-// A Splicer is a BytecodeHolder that is spliced into the arguments of
-// specops.Fn, in place of the Splicer itself, so its Bytecoders are reversed
-// individually instead of as a single unit. Splice MUST return the same
-// Bytecoders as Bytecoders(), which are in their written order.
-type Splicer interface {
-	BytecodeHolder
-	Splice() []Bytecoder
-}

@@ -60,7 +60,7 @@ func TestMutants(t *testing.T) {
 		}
 	}
 	// Swapping commutative operands is an equivalent mutation.
-	if unwanted := "swap PUSH(0x2a) ↔ CALLVALUE"; slices.Contains(changes, unwanted) {
+	if unwanted := "swap CALLVALUE ↔ PUSH(0x2a)"; slices.Contains(changes, unwanted) {
 		t.Errorf("%T.Change values %q; contains %q", mut.Mutant{}, changes, unwanted)
 	}
 }
@@ -72,10 +72,17 @@ func TestApplyStructureMismatch(t *testing.T) {
 		parent := ref
 		var inAnnotation bool
 		for _, i := range m.Path {
-			if _, ok := parent[i].(Code); !ok {
+			switch p := parent[i].(type) {
+			case Code:
+				parent = p
+			case Reversed:
+				parent = Code(p) // Path indices are in the order written
+			default:
 				inAnnotation = true
 			}
-			parent = parent[i].(types.BytecodeHolder).Bytecoders()
+			if inAnnotation {
+				break
+			}
 		}
 		if inAnnotation {
 			continue // relabel() can't rebuild annotations
@@ -108,6 +115,8 @@ func relabel(c Code) Code {
 		switch bc := bc.(type) {
 		case Code:
 			out[i] = relabel(bc)
+		case Reversed:
+			out[i] = Reversed(relabel(Code(bc)))
 		case types.BytecodeHolder:
 			out[i] = bc // annotations, with unexported types, can't be rebuilt
 		default:
@@ -127,8 +136,11 @@ func annotated() Code {
 		Fn(RETURN,
 			PUSH(2).Tolerate(mut.ReplacedBy(PUSH(3)).Because("plus one")),
 			Fn(
-				mut.Swappable(ADD.Tolerate(mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
-					With(Fn(MLOAD, PUSH(64))).Because("swap"),
+				ADD.Tolerate(
+					mut.ReplacedBy(SUB, MUL).Because("sub or mul"),
+					mut.SwappedWithNext().Because("swap"),
+				),
+				Fn(MLOAD, PUSH(64)),
 				Fn(ISZERO, CODESIZE).Tolerate(mut.ReplacedBy(mut.Any()).Because("anything within")),
 			),
 		),
@@ -182,17 +194,18 @@ func TestTolerances(t *testing.T) {
 	}
 
 	for change, want := range map[string]string{
-		"swap {CALLVALUE, PUSH(0x0), MSTORE} ↔ {CALLDATASIZE, PUSH(0x20), MSTORE}": "permute",
-		"CALLVALUE → GAS":                "", // group tolerance only applies to swaps within it
-		"PUSH(0x2) → PUSH(0x3)":          "plus one",
-		"PUSH(0x2) → PUSH(0x1)":          "",
-		"ADD → SUB":                      "sub or mul",
-		"ADD → MUL":                      "sub or mul",
-		"ADD → DIV":                      "",
-		"swap {PUSH(0x40), MLOAD} ↔ ADD": "swap",
-		"CODESIZE → GAS":                 "anything within",
-		"ISZERO → <removed>":             "anything within",
-		"MLOAD → CALLDATALOAD":           "",
+		"swap Fn(MSTORE, PUSH(0x0), CALLVALUE) ↔ Fn(MSTORE, PUSH(0x20), CALLDATASIZE)": "permute",
+		"CALLVALUE → GAS":                  "", // group tolerance only applies to swaps within it
+		"PUSH(0x2) → PUSH(0x3)":            "plus one",
+		"PUSH(0x2) → PUSH(0x1)":            "",
+		"ADD → SUB":                        "sub or mul",
+		"ADD → MUL":                        "sub or mul",
+		"ADD → DIV":                        "",
+		"swap ADD ↔ Fn(MLOAD, PUSH(0x40))": "swap",
+		"swap MLOAD ↔ PUSH(0x40)":          "", // swap tolerance isn't inherited
+		"CODESIZE → GAS":                   "anything within",
+		"ISZERO → <removed>":               "anything within",
+		"MLOAD → CALLDATALOAD":             "",
 	} {
 		if diff := cmp.Diff([]string{want}, got[change]); diff != "" {
 			t.Errorf("%T.Reason of %q diff (-want +got):\n%s", types.Tolerance{}, change, diff)

@@ -5,7 +5,7 @@ go_library(
     srcs = [
         "doc.go",
         "mutants.go",
-        "swappable.go",
+        "swap.go",
         "tolerate.go",
     ],
     importpath = "github.com/arr4n/specops/mut",
@@ -23,7 +23,7 @@ go_test(
     name = "mut_test",
     srcs = [
         "mut_test.go",
-        "swappable_test.go",
+        "swap_test.go",
     ],
     deps = [
         ":mut",

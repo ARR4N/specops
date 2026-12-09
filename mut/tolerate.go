@@ -77,8 +77,6 @@ func Tolerances(c specops.Code) []*types.Tolerance {
 				add(bc.Tolerances()...)
 			case permutable:
 				add(bc.tolerance)
-			case swappable:
-				add(bc.tolerance)
 			}
 			if children, _, ok := holder(bc); ok {
 				collect(children)

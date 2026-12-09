@@ -19,7 +19,8 @@ import (
 // as Code built by the same function with different arguments.
 type Mutant struct {
 	// Path is the sequence of indices, from the root Code, of the nested
-	// [types.BytecodeHolder] that holds the change.
+	// [types.BytecodeHolder] that holds the change. Indices into a
+	// [specops.Reversed] are in the order written, not compiled.
 	Path []int
 	// Index is the index, within the BytecodeHolder at Path, of the change. For
 	// a [Swap], it is the index of [Swap.First].
@@ -114,6 +115,8 @@ func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytec
 	switch bc := bc.(type) {
 	case specops.Code:
 		return bc, func(bcs []types.Bytecoder) types.Bytecoder { return specops.Code(bcs) }, true
+	case specops.Reversed:
+		return bc, func(bcs []types.Bytecoder) types.Bytecoder { return specops.Reversed(bcs) }, true
 	case specops.Pusher:
 		// A Pusher can't be rebuilt but a Code of its contents compiles
 		// identically.
@@ -132,14 +135,6 @@ func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytec
 		return bc.code, func(bcs []types.Bytecoder) types.Bytecoder {
 			return permutable{bcs, bc.tolerance}
 		}, true
-	case swappable:
-		return bc.Bytecoders(), func(bcs []types.Bytecoder) types.Bytecoder {
-			return swappable{bcs[0], bc.tolerance}
-		}, true
-	case Swappables:
-		return bc.Splice(), func(bcs []types.Bytecoder) types.Bytecoder {
-			return specops.Code(bcs)
-		}, true
 	}
 	return nil, nil, false
 }
@@ -151,7 +146,7 @@ func Mutants(c specops.Code) []Mutant {
 		tags: make(map[string]func(string) types.Bytecoder),
 	}
 	g.collectTags(c)
-	g.walk(c, nil, render(c), nil, nil)
+	g.walk(c, nil, render(c), nil, nil, false)
 	return g.mutants
 }
 
@@ -177,8 +172,10 @@ func (g *generator) collectTags(bcs []types.Bytecoder) {
 
 // walk adds Mutants of bcs, found at path, to g. Every Mutant is tolerated by
 // any of inScope, and swaps are also tolerated by any of the swapped elements'
-// own tolerances and by the group's, if non-nil.
-func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope []*types.Tolerance, group *types.Tolerance) {
+// own tolerances and by the group's, if non-nil. A tolerance of a swap with the
+// next element only applies to the first of the swapped elements. If reversed
+// is true then bcs are the arguments of [specops.Fn], in the order written.
+func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope []*types.Tolerance, group *types.Tolerance, reversed bool) {
 	add := func(i int, change types.Change, tolerances []*types.Tolerance, mutate func([]types.Bytecoder) error) {
 		g.mutants = append(g.mutants, Mutant{
 			Path:       slices.Clone(path),
@@ -194,24 +191,22 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 		childPath := append(slices.Clone(path), i)
 		switch bc := bc.(type) {
 		case specops.Code:
-			g.walk(bc, childPath, render(bc), inScope, nil)
+			g.walk(bc, childPath, render(bc), inScope, nil, false)
+			continue
+		case specops.Reversed:
+			g.walk(bc, childPath, render(bc), inScope, nil, true)
 			continue
 		case specops.Pusher:
-			g.walk(bc.Bytecoders(), childPath, ctx, inScope, nil)
+			g.walk(bc.Bytecoders(), childPath, ctx, inScope, nil, false)
 			continue
 		case types.Tolerated:
-			g.walk(bc.Bytecoders(), childPath, ctx, slices.Concat(inScope, bc.Tolerances()), nil)
+			// A swap with the next element is only tolerated at this level,
+			// not for anything within bc.
+			inner := slices.DeleteFunc(bc.Tolerances(), withNext)
+			g.walk(bc.Bytecoders(), childPath, ctx, slices.Concat(inScope, inner), nil, false)
 			continue
 		case permutable:
-			g.walk(bc.code, childPath, render(bc), inScope, bc.tolerance)
-			continue
-		case swappable:
-			// Only swaps with neighbours are tolerated, so the tolerance isn't
-			// in scope for changes within bc.
-			g.walk(bc.Bytecoders(), childPath, ctx, inScope, nil)
-			continue
-		case Swappables:
-			g.walk(bc.Splice(), childPath, render(bc), inScope, nil)
+			g.walk(bc.code, childPath, render(bc), inScope, bc.tolerance, false)
 			continue
 		}
 		for _, r := range g.replacements(bc) {
@@ -221,10 +216,10 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 
 	for i := range len(bcs) - 1 {
 		a, b := bcs[i], bcs[i+1]
-		if !swapCandidate(a) || !swapCandidate(b) || commutativeOperands(bcs, i) {
+		if !swapCandidate(a) || !swapCandidate(b) || commutativeOperands(bcs, i, reversed) {
 			continue
 		}
-		ts := slices.Concat(inScope, ownTolerances(a), ownTolerances(b), sharedSwapTolerances(a, b))
+		ts := slices.Concat(inScope, ownTolerances(a), slices.DeleteFunc(ownTolerances(b), withNext))
 		if group != nil {
 			ts = append(ts, group)
 		}
@@ -253,8 +248,6 @@ func ownTolerances(bc types.Bytecoder) []*types.Tolerance {
 		case types.Tolerated:
 			ts = append(ts, b.Tolerances()...)
 			bc = b.Bytecoders()[0]
-		case swappable:
-			bc = b.bc
 		default:
 			return ts
 		}
@@ -281,7 +274,7 @@ func replaceAt(i int, ref types.Bytecoder, replace func(types.Bytecoder) (types.
 }
 
 // unwrap returns the Bytecoder pushed by a [specops.Pusher] or annotated by
-// [types.Tolerate] or [Swappable], or bc itself if it isn't any of these.
+// [types.Tolerate], or bc itself if it isn't either.
 func unwrap(bc types.Bytecoder) types.Bytecoder {
 	for {
 		switch b := bc.(type) {
@@ -289,8 +282,6 @@ func unwrap(bc types.Bytecoder) types.Bytecoder {
 			bc = b.Bytecoders()[0]
 		case types.Tolerated:
 			bc = b.Bytecoders()[0]
-		case swappable:
-			bc = b.bc
 		default:
 			return bc
 		}
@@ -308,13 +299,18 @@ func swapCandidate(bc types.Bytecoder) bool {
 }
 
 // commutativeOperands reports whether bcs[i] and bcs[i+1] are the operands of
-// a commutative opcode, as returned by [specops.Fn], in which case swapping
-// them is an equivalent mutation.
-func commutativeOperands(bcs []types.Bytecoder, i int) bool {
-	if len(bcs) != 3 || i != 0 {
+// a commutative opcode, in which case swapping them is an equivalent mutation.
+// If reversed is true then bcs are the arguments of [specops.Fn], in the order
+// written, otherwise they are in bytecode order.
+func commutativeOperands(bcs []types.Bytecoder, i int, reversed bool) bool {
+	opIdx, operandIdx := 2, 0
+	if reversed {
+		opIdx, operandIdx = 0, 1
+	}
+	if len(bcs) != 3 || i != operandIdx {
 		return false
 	}
-	op, ok := unwrap(bcs[2]).(types.OpCode)
+	op, ok := unwrap(bcs[opIdx]).(types.OpCode)
 	if !ok {
 		return false
 	}
@@ -531,12 +527,24 @@ func equivalent(a, b types.Bytecoder) bool {
 		y, ok := pushedTag(b)
 		return ok && x == y
 	}
-	x, xOK := a.(specops.Code)
-	y, yOK := b.(specops.Code)
+	x, xOK := compiledOrder(a)
+	y, yOK := compiledOrder(b)
 	if xOK || yOK {
 		return xOK && yOK && slices.EqualFunc(x, y, equivalent)
 	}
 	return reflect.DeepEqual(a, b)
+}
+
+// compiledOrder returns the Bytecoders of a [specops.Code] or
+// [specops.Reversed], in the order in which they compile.
+func compiledOrder(bc types.Bytecoder) ([]types.Bytecoder, bool) {
+	switch bc := bc.(type) {
+	case specops.Code:
+		return bc, true
+	case specops.Reversed:
+		return bc.Bytecoders(), true
+	}
+	return nil, false
 }
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -548,9 +556,8 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// render returns a human-readable representation of bc. A [specops.Code] is
-// rendered in bytecode order, which is the reverse of the arguments to
-// [specops.Fn].
+// render returns a human-readable representation of bc. A [specops.Reversed] is
+// rendered as the call to [specops.Fn] that returned it.
 func render(bc types.Bytecoder) string {
 	switch bc := bc.(type) {
 	case specops.Code:
@@ -566,10 +573,12 @@ func render(bc types.Bytecoder) string {
 		return render(bc.Bytecoders()[0])
 	case types.Tolerated:
 		return render(bc.Bytecoders()[0])
-	case swappable:
-		return render(bc.bc)
-	case Swappables:
-		return render(specops.Code(bc.Splice()))
+	case specops.Reversed:
+		parts := make([]string, len(bc))
+		for i, b := range bc {
+			parts[i] = render(b)
+		}
+		return "Fn(" + strings.Join(parts, ", ") + ")"
 	case anything:
 		return "Any()"
 	case permutable:
