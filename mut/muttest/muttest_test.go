@@ -269,7 +269,7 @@ func TestTestSwappableUnusedPair(t *testing.T) {
 		PUSH(7), // allows SUB to be swapped with its first operand
 		Fn(MSTORE,
 			PUSH0,
-			mut.Fn(
+			Fn(
 				mut.Swappable(SUB).
 					With(CALLVALUE).Because(used).
 					With(CALLDATASIZE).Because(unused),

@@ -1,4 +1,4 @@
-package mut_test
+package specops_test
 
 import (
 	"fmt"
@@ -8,17 +8,12 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	. "github.com/arr4n/specops" //lint:ignore ST1001 SpecOps DSL is designed to be dot-imported
-
-	"github.com/arr4n/specops/mut"
 )
 
-// splicer is a minimal [mut.Splicer].
+// splicer is a minimal [types.Splicer].
 type splicer []types.Bytecoder
 
-var (
-	_ mut.Splicer          = splicer{}
-	_ types.BytecodeHolder = splicer{}
-)
+var _ types.Splicer = splicer{}
 
 func (s splicer) Splice() []types.Bytecoder     { return s }
 func (s splicer) Bytecoders() []types.Bytecoder { return s.Splice() }
@@ -36,27 +31,22 @@ func TestSplice(t *testing.T) {
 		},
 		{
 			name: "inside Fn reversed individually",
-			got:  Code{mut.Fn(SUB, splicer{CALLVALUE, CALLDATASIZE})},
+			got:  Code{Fn(SUB, splicer{CALLVALUE, CALLDATASIZE})},
 			want: Code{Fn(SUB, CALLVALUE, CALLDATASIZE)},
 		},
 		{
 			name: "splicing operator and first operand",
-			got:  Code{mut.Fn(splicer{SUB, CALLVALUE}, CALLDATASIZE)},
+			got:  Code{Fn(splicer{SUB, CALLVALUE}, CALLDATASIZE)},
 			want: Code{Fn(SUB, CALLVALUE, CALLDATASIZE)},
 		},
 		{
 			name: "recursive",
-			got:  Code{mut.Fn(splicer{CALLDATACOPY, splicer{PUSH0, splicer{PUSH(1)}}}, PUSH(2))},
+			got:  Code{Fn(splicer{CALLDATACOPY, splicer{PUSH0, splicer{PUSH(1)}}}, PUSH(2))},
 			want: Code{Fn(CALLDATACOPY, PUSH0, PUSH(1), PUSH(2))},
 		},
 		{
-			name: "no splicers",
-			got:  Code{mut.Fn(SUB, CALLVALUE, Fn(ADD, PUSH(1), CODESIZE))},
-			want: Code{Fn(SUB, CALLVALUE, Fn(ADD, PUSH(1), CODESIZE))},
-		},
-		{
 			name: "nested Fn is a single argument",
-			got:  Code{mut.Fn(SUB, mut.Fn(splicer{ADD, PUSH(1)}, CODESIZE), CALLVALUE)},
+			got:  Code{Fn(SUB, Fn(splicer{ADD, PUSH(1)}, CODESIZE), CALLVALUE)},
 			want: Code{Fn(SUB, Fn(ADD, PUSH(1), CODESIZE), CALLVALUE)},
 		},
 	}

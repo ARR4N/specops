@@ -1,6 +1,7 @@
 package mut_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/arr4n/specops/types"
@@ -10,6 +11,15 @@ import (
 
 	"github.com/arr4n/specops/mut"
 )
+
+// splicer is a minimal [types.Splicer].
+type splicer []types.Bytecoder
+
+var _ types.Splicer = splicer{}
+
+func (s splicer) Splice() []types.Bytecoder     { return s }
+func (s splicer) Bytecoders() []types.Bytecoder { return s.Splice() }
+func (s splicer) Bytecode() ([]byte, error)     { return nil, fmt.Errorf("call to %T.Bytecode()", s) }
 
 func TestSwappableCompilesIdentically(t *testing.T) {
 	tests := []struct {
@@ -23,12 +33,12 @@ func TestSwappableCompilesIdentically(t *testing.T) {
 		},
 		{
 			name: "operator and first operand in Fn",
-			got:  Code{mut.Fn(mut.Swappable(SUB).With(CALLVALUE).Because("x"), CALLDATASIZE)},
+			got:  Code{Fn(mut.Swappable(SUB).With(CALLVALUE).Because("x"), CALLDATASIZE)},
 			want: Code{Fn(SUB, CALLVALUE, CALLDATASIZE)},
 		},
 		{
 			name: "Splicer member",
-			got:  Code{mut.Fn(mut.Swappable(splicer{SUB, CALLVALUE}).With(CALLDATASIZE).Because("x"))},
+			got:  Code{Fn(mut.Swappable(splicer{SUB, CALLVALUE}).With(CALLDATASIZE).Because("x"))},
 			want: Code{Fn(SUB, CALLVALUE, CALLDATASIZE)},
 		},
 	}
@@ -74,7 +84,7 @@ func TestSwappablePairs(t *testing.T) {
 		{
 			name: "chain in Fn",
 			code: Code{
-				mut.Fn(
+				Fn(
 					mut.Swappable(SUB).
 						With(CALLVALUE).Because("SUB and CALLVALUE").
 						With(CALLDATASIZE).Because("CALLVALUE and CALLDATASIZE"),
@@ -89,7 +99,7 @@ func TestSwappablePairs(t *testing.T) {
 		},
 		{
 			name: "non-member neighbour",
-			code: Code{mut.Fn(mut.Swappable(SUB).With(CALLVALUE).Because("pair"), CODESIZE)},
+			code: Code{Fn(mut.Swappable(SUB).With(CALLVALUE).Because("pair"), CODESIZE)},
 			want: map[string]string{
 				"swap CODESIZE ↔ CALLVALUE": "",
 				"swap CALLVALUE ↔ SUB":      "pair",
@@ -109,7 +119,7 @@ func TestSwappablePairs(t *testing.T) {
 		},
 		{
 			name: "Splicer member",
-			code: Code{mut.Fn(mut.Swappable(splicer{SUB, CALLVALUE}).With(CALLDATASIZE).Because("pair"))},
+			code: Code{Fn(mut.Swappable(splicer{SUB, CALLVALUE}).With(CALLDATASIZE).Because("pair"))},
 			want: map[string]string{
 				"swap CALLDATASIZE ↔ CALLVALUE": "pair",
 				"swap CALLVALUE ↔ SUB":          "",
@@ -131,7 +141,7 @@ func TestSwappablePairs(t *testing.T) {
 
 func TestSwappableTolerances(t *testing.T) {
 	c := Code{
-		mut.Fn(
+		Fn(
 			mut.Swappable(SUB).
 				With(CALLVALUE).Because("first").
 				With(CALLDATASIZE).Because("second"),

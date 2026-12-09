@@ -126,7 +126,7 @@ func annotated() Code {
 		),
 		Fn(RETURN,
 			PUSH(2).Tolerate(mut.ReplacedBy(PUSH(3)).Because("plus one")),
-			mut.Fn(
+			Fn(
 				mut.Swappable(ADD.Tolerate(mut.ReplacedBy(SUB, MUL).Because("sub or mul"))).
 					With(Fn(MLOAD, PUSH(64))).Because("swap"),
 				Fn(ISZERO, CODESIZE).Tolerate(mut.ReplacedBy(mut.Any()).Because("anything within")),

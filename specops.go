@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"math/bits"
 	"reflect"
+	"slices"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -37,19 +38,32 @@ func (c Code) Bytecoders() []types.Bytecoder {
 	return []types.Bytecoder(c)
 }
 
-// Fn returns Code that is the *reverse* of bcs. This allows for a more human-readable syntax akin to a function call
+// Fn returns Code that is the *reverse* of bcs, after every [types.Splicer] is
+// recursively replaced by its spliced Bytecoders, which are therefore reversed
+// individually. This allows for a more human-readable syntax akin to a function call
 // (hence the name). Fn is similar to Yul except that "return" values are left
 // on the stack to be used by later Fn()s (or raw bytecode).
 //
 // Although the returned Code can contain JUMPDESTs, they're hard to reason
 // about so should be used with care.
 func Fn(bcs ...types.Bytecoder) Code {
-	c := Code(bcs)
-	for i, n := 0, len(c); i < n/2; i++ {
-		j := n - i - 1
-		c[i], c[j] = c[j], c[i]
-	}
+	c := Code(spliceArgs(bcs))
+	slices.Reverse(c)
 	return c
+}
+
+// spliceArgs returns a new slice of bcs, with every Splicer recursively replaced
+// by its spliced Bytecoders.
+func spliceArgs(bcs []types.Bytecoder) []types.Bytecoder {
+	out := make([]types.Bytecoder, 0, len(bcs))
+	for _, bc := range bcs {
+		if s, ok := bc.(types.Splicer); ok {
+			out = append(out, spliceArgs(s.Splice())...)
+			continue
+		}
+		out = append(out, bc)
+	}
+	return out
 }
 
 // Raw is a Bytecoder that bypasses all compiler checks and simply appends its

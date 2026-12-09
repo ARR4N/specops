@@ -13,9 +13,9 @@ import (
 //	Swappable(a).With(b).Because(reasonAB).With(c).Because(reasonBC)
 //
 // Every [Swap] of a pair of neighbours is tolerated, but no other [Mutant],
-// including a Swap of non-neighbours. A sequence is a [Splicer], so its
-// Bytecoders can be arguments of an [Fn], such as an opcode and its first
-// operand.
+// including a Swap of non-neighbours. A sequence is a [types.Splicer], so its
+// Bytecoders can be arguments of a [specops.Fn], such as an opcode and its
+// first operand.
 func Swappable(a types.Bytecoder) SwappableStart {
 	return SwappableStart{[]types.Bytecoder{a}}
 }
@@ -56,10 +56,7 @@ type Swappables struct {
 	tolerances []*types.Tolerance // tolerances[i] is for members i and i+1
 }
 
-var (
-	_ Splicer              = Swappables{}
-	_ types.BytecodeHolder = Swappables{}
-)
+var _ types.Splicer = Swappables{}
 
 // With returns the next Bytecoder of the sequence, which requires a reason.
 func (s Swappables) With(next types.Bytecoder) SwappableNext {
@@ -77,8 +74,8 @@ func (s Swappables) Splice() []types.Bytecoder {
 	var out []types.Bytecoder
 	for i, m := range s.members {
 		parts := []types.Bytecoder{m}
-		if sp, ok := m.(Splicer); ok {
-			parts = splice(sp.Splice())
+		if sp, ok := m.(types.Splicer); ok {
+			parts = spliceAll(sp.Splice())
 		}
 		if len(parts) == 0 {
 			continue
@@ -156,4 +153,18 @@ type swapped struct{}
 func (swapped) Matches(c types.Change) bool {
 	_, ok := c.(Swap)
 	return ok
+}
+
+// spliceAll returns a new slice of bcs, with every [types.Splicer] recursively
+// replaced by its spliced Bytecoders, as by [specops.Fn].
+func spliceAll(bcs []types.Bytecoder) []types.Bytecoder {
+	var out []types.Bytecoder
+	for _, bc := range bcs {
+		if s, ok := bc.(types.Splicer); ok {
+			out = append(out, spliceAll(s.Splice())...)
+			continue
+		}
+		out = append(out, bc)
+	}
+	return out
 }
