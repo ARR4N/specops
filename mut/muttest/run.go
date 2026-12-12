@@ -37,15 +37,26 @@ type TB interface {
 type Mutant struct {
 	mut.Mutant
 	rec *recorder
+	// baseline Mutants make no change, to test the unmutated reference code.
+	baseline bool
 }
 
 // Apply is equivalent to [mut.Mutant.Apply] except that an error also
-// ends the test, which results in a status of [ApplyFailed].
+// ends the test, which results in a status of [ApplyFailed]. When [Test] runs
+// its test against the unmutated reference code, Apply returns c unchanged.
 func (m Mutant) Apply(c specops.Code) (specops.Code, error) {
+	if m.baseline {
+		m.rec.applySucceeded()
+		return c, nil
+	}
 	out, err := m.Mutant.Apply(c)
-	if err != nil && m.rec != nil {
+	if m.rec == nil {
+		return out, err
+	}
+	if err != nil {
 		m.rec.applyFailed(err)
 	}
+	m.rec.applySucceeded()
 	return out, err
 }
 
@@ -72,6 +83,10 @@ const (
 	// ApplyFailed Mutants couldn't be applied to the code under test, which
 	// indicates a bug in the test or the mutation harness.
 	ApplyFailed
+	// NotApplied Mutants' tests ended without successfully calling
+	// [Mutant.Apply], so their outcome doesn't depend on the Mutant, which
+	// indicates a bug in the test.
+	NotApplied
 )
 
 // String returns the name of the Status.
@@ -93,6 +108,8 @@ func (s Status) String() string {
 		return "SKIPPED"
 	case ApplyFailed:
 		return "APPLY FAILED"
+	case NotApplied:
+		return "NOT APPLIED"
 	default:
 		return fmt.Sprintf("Status(%d)", int(s))
 	}
@@ -113,9 +130,13 @@ type Result struct {
 // concurrently; test MUST derive the code under test by calling
 // [Mutant.Apply].
 //
-// t fails if any Mutant has a status of [Survived] or [ApplyFailed], or if any
-// [types.Tolerance] annotated on ref has no Reason, has no Matcher, or
-// doesn't tolerate any Mutant.
+// Before any Mutant, test is run against the unmutated ref, for which
+// [Mutant.Apply] returns its argument unchanged. If test doesn't then call
+// Apply and pass, t fails and Test returns nil without testing any Mutant.
+//
+// t fails if any Mutant has a status of [Survived], [ApplyFailed], or
+// [NotApplied], or if any [types.Tolerance] annotated on ref has no Reason,
+// has no Matcher, or doesn't tolerate any Mutant.
 func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 	t.Helper()
 	orig, err := ref.Compile()
@@ -150,6 +171,24 @@ func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 		}
 	}
 
+	base := &recorder{name: t.Name() + "/unmutated"}
+	base.run(func() { test(base, Mutant{rec: base, baseline: true}) })
+	var baseErr string
+	switch {
+	case base.applyErr:
+		baseErr = "Apply() error"
+	case base.skipped:
+		baseErr = "skipped"
+	case !base.applied:
+		baseErr = "didn't call Apply()"
+	case base.failed:
+		baseErr = "failed"
+	}
+	if baseErr != "" {
+		t.Errorf("Test of unmutated reference code %s; MUST call Apply() and pass\n%s", baseErr, base.out.String())
+		return nil
+	}
+
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	for _, i := range run {
@@ -159,7 +198,7 @@ func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 			defer func() { <-sem; wg.Done() }()
 			r := &results[i]
 			rec := &recorder{name: fmt.Sprintf("%s/mutant-%d", t.Name(), i)}
-			rec.run(func() { test(rec, Mutant{r.Mutant, rec}) })
+			rec.run(func() { test(rec, Mutant{Mutant: r.Mutant, rec: rec}) })
 
 			r.Output = rec.out.String()
 			switch {
@@ -167,6 +206,8 @@ func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 				r.Status = ApplyFailed
 			case rec.skipped:
 				r.Status = Skipped
+			case !rec.applied:
+				r.Status = NotApplied
 			case rec.failed:
 				r.Status = Killed
 			default:
@@ -188,6 +229,8 @@ func Test(t testing.TB, ref specops.Code, test func(TB, Mutant)) []Result {
 			t.Errorf("%s %v", r.Status, r.Mutant)
 		case ApplyFailed:
 			t.Errorf("%s (harness bug) %v\n%s", r.Status, r.Mutant, r.Output)
+		case NotApplied:
+			t.Errorf("%s (test MUST call Apply()) %v\n%s", r.Status, r.Mutant, r.Output)
 		case Tolerated:
 			used[r.Tolerance] = true
 		}
@@ -214,6 +257,7 @@ type recorder struct {
 	failed   bool
 	skipped  bool
 	applyErr bool
+	applied  bool
 }
 
 var _ TB = (*recorder)(nil)
@@ -300,6 +344,13 @@ func (r *recorder) applyFailed(err error) {
 	r.applyErr = true
 	r.mu.Unlock()
 	runtime.Goexit()
+}
+
+// applySucceeded records that [Mutant.Apply] returned without error.
+func (r *recorder) applySucceeded() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.applied = true
 }
 
 func (r *recorder) SkipNow() {

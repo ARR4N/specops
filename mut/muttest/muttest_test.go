@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/arr4n/specops/types"
@@ -57,11 +58,16 @@ func TestTest(t *testing.T) {
 		}
 	}
 
+	modified := func(got []byte) bool { return !bytes.Equal(orig, got) }
+
 	tests := []struct {
-		name       string
-		test       func(muttest.TB, []byte)
-		want       muttest.Status
-		wantErrors bool
+		name string
+		test func(muttest.TB, []byte)
+		want muttest.Status
+		// wantUnmutatedError is whether the test fails on the unmutated
+		// reference code, in which case no Mutants are tested.
+		wantUnmutatedError bool
+		wantErrors         bool
 	}{
 		{
 			name: "Fatalf",
@@ -80,17 +86,42 @@ func TestTest(t *testing.T) {
 		{
 			name: "FailNow stops test",
 			test: func(t muttest.TB, got []byte) {
-				t.FailNow()
-				panic("unreachable")
+				if modified(got) {
+					t.FailNow()
+					panic("unreachable")
+				}
 			},
 			want: muttest.Killed,
 		},
 		{
 			name: "panic",
+			test: func(_ muttest.TB, got []byte) {
+				if modified(got) {
+					panic("boom")
+				}
+			},
+			want: muttest.Killed,
+		},
+		{
+			name: "always fails",
+			test: func(t muttest.TB, _ []byte) {
+				t.FailNow()
+			},
+			wantUnmutatedError: true,
+		},
+		{
+			name: "always panics",
 			test: func(muttest.TB, []byte) {
 				panic("boom")
 			},
-			want: muttest.Killed,
+			wantUnmutatedError: true,
+		},
+		{
+			name: "always skips",
+			test: func(t muttest.TB, _ []byte) {
+				t.SkipNow()
+			},
+			wantUnmutatedError: true,
 		},
 		{
 			name:       "always passes",
@@ -100,8 +131,10 @@ func TestTest(t *testing.T) {
 		},
 		{
 			name: "skip",
-			test: func(t muttest.TB, _ []byte) {
-				t.SkipNow()
+			test: func(t muttest.TB, got []byte) {
+				if modified(got) {
+					t.SkipNow()
+				}
 			},
 			want: muttest.Skipped,
 		},
@@ -111,19 +144,14 @@ func TestTest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := &errorRecorder{T: t}
 			results := muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
-				// Not t.Fatalf() as this is a different goroutine.
-				mutant, err := m.Apply(ref)
-				if err != nil {
-					t.Errorf("%v.Apply(<reference>) error %v", m, err)
-					return
+				if bc, ok := applyAndCompile(t, m, ref); ok {
+					tt.test(tb, bc)
 				}
-				bc, err := mutant.Compile()
-				if err != nil {
-					t.Errorf("%v.Apply(<reference>).Compile() error %v", m, err)
-					return
-				}
-				tt.test(tb, bc)
 			})
+			if tt.wantUnmutatedError {
+				checkUnmutatedError(t, rec, results)
+				return
+			}
 			checkStatuses(t, results, tt.want)
 			if got := len(rec.errors) > 0; got != tt.wantErrors {
 				t.Errorf("%T.Errorf() called = %t; want %t; calls: %q", t, got, tt.wantErrors, rec.errors)
@@ -131,18 +159,69 @@ func TestTest(t *testing.T) {
 		})
 	}
 
+	t.Run("never calls Apply", func(t *testing.T) {
+		rec := &errorRecorder{T: t}
+		results := muttest.Test(rec, ref, func(muttest.TB, muttest.Mutant) {})
+		checkUnmutatedError(t, rec, results)
+	})
+
+	t.Run("fails without calling Apply", func(t *testing.T) {
+		rec := &errorRecorder{T: t}
+		var unmutatedDone atomic.Bool // the unmutated code is tested first
+		results := muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
+			if !unmutatedDone.Swap(true) {
+				applyAndCompile(t, m, ref)
+				return
+			}
+			tb.FailNow()
+		})
+		checkStatuses(t, results, muttest.NotApplied)
+		if len(rec.errors) == 0 {
+			t.Errorf("%T.Errorf() not called", t)
+		}
+	})
+
 	t.Run("apply to different structure", func(t *testing.T) {
 		rec := &errorRecorder{T: t}
 		other := Code{Raw{0}, Raw{1}, Raw{2}, Raw{3}}
 		results := muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
-			_, err := m.Apply(other)
-			tb.Errorf("%v.Apply(<different structure>) returned %v; MUST end test", m, err)
+			// Apply() of the unmutated code returns its argument unchanged.
+			if _, err := m.Apply(other); err != nil {
+				tb.Errorf("%v.Apply(<different structure>) returned error %v; MUST end test", m, err)
+			}
 		})
 		checkStatuses(t, results, muttest.ApplyFailed)
 		if len(rec.errors) == 0 {
 			t.Errorf("%T.Errorf() not called", t)
 		}
 	})
+}
+
+// applyAndCompile returns the compiled result of m.Apply(ref), reporting any
+// error on t, which MUST NOT be used to end the test as this is a different
+// goroutine.
+func applyAndCompile(t *testing.T, m muttest.Mutant, ref Code) ([]byte, bool) {
+	mutant, err := m.Apply(ref)
+	if err != nil {
+		t.Errorf("%v.Apply(<reference>) error %v", m, err)
+		return nil, false
+	}
+	bc, err := mutant.Compile()
+	if err != nil {
+		t.Errorf("%v.Apply(<reference>).Compile() error %v", m, err)
+		return nil, false
+	}
+	return bc, true
+}
+
+func checkUnmutatedError(t *testing.T, rec *errorRecorder, results []muttest.Result) {
+	t.Helper()
+	if results != nil {
+		t.Errorf("muttest.Test() got %d results; want nil", len(results))
+	}
+	if errs := strings.Join(rec.errors, "\n"); !strings.Contains(errs, "unmutated reference code") {
+		t.Errorf("%T.Errorf() calls %q; missing unmutated reference code", t, rec.errors)
+	}
 }
 
 func checkStatuses(t *testing.T, results []muttest.Result, want muttest.Status) {
@@ -214,7 +293,15 @@ func TestTestTolerances(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ref := withTolerance(tt.tolerance)
 			rec := &errorRecorder{T: t}
+			orig, err := ref.Compile()
+			if err != nil {
+				t.Fatalf("%T.Compile() of reference error %v", ref, err)
+			}
 			results := muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
+				bc, ok := applyAndCompile(t, m, ref)
+				if !ok || bytes.Equal(bc, orig) {
+					return
+				}
 				if _, ok := m.Tolerance(); !ok {
 					tb.FailNow()
 				}
@@ -278,8 +365,16 @@ func TestTestSwappedWithNextUnused(t *testing.T) {
 		Fn(RETURN, PUSH0, PUSH(32)),
 	}
 
+	orig, err := ref.Compile()
+	if err != nil {
+		t.Fatalf("%T.Compile() of reference error %v", ref, err)
+	}
 	rec := &errorRecorder{T: t}
 	muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
+		bc, ok := applyAndCompile(t, m, ref)
+		if !ok || bytes.Equal(bc, orig) {
+			return
+		}
 		if tol, ok := m.Tolerance(); !ok || tol.Reason == unused {
 			tb.FailNow()
 		}
