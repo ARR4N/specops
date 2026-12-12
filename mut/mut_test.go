@@ -302,3 +302,73 @@ func TestAnyDoesNotCompile(t *testing.T) {
 		t.Errorf("%T{mut.Any()}.Compile() got nil error; want non-nil", Code{})
 	}
 }
+
+// userHolder is a user-defined [types.BytecodeHolder].
+type userHolder Code
+
+func (h userHolder) Bytecode() ([]byte, error)     { return Code(h).Compile() }
+func (h userHolder) Bytecoders() []types.Bytecoder { return Code(h) }
+
+func TestUserDefinedHolder(t *testing.T) {
+	const reason = "in user-defined holder"
+	ref := Code{
+		Label("start"),
+		CALLER, // allows the holder to be swapped
+		userHolder{
+			Fn(SSTORE, PUSH0, CALLVALUE.Tolerate(mut.ReplacedBy(mut.Any()).Because(reason))),
+			Label("inner"),
+		},
+		Fn(MSTORE, PUSH0, PUSH(Label("start"))),
+	}
+	orig, err := ref.Compile()
+	if err != nil {
+		t.Fatalf("%T.Compile() of reference error %v", ref, err)
+	}
+
+	tols := mut.Tolerances(ref)
+	if len(tols) != 1 || tols[0].Reason != reason {
+		t.Fatalf("mut.Tolerances(<code with user-defined holder>) got %v; want single Tolerance with Reason %q", tols, reason)
+	}
+
+	var inHolder, toleratedInHolder, toInnerTag, rendered bool
+	for _, m := range mut.Mutants(ref) {
+		switch m.Change.String() {
+		case `PUSH("start") → PUSH("inner")`:
+			toInnerTag = true
+		case `swap CALLER ↔ mut_test.userHolder{Fn(SSTORE, PUSH0, CALLVALUE), Label("inner")}`:
+			rendered = true
+		}
+		if len(m.Path) == 0 || m.Path[0] != 2 {
+			continue
+		}
+		inHolder = true
+		if tol, ok := m.Tolerance(); ok && tol == tols[0] {
+			toleratedInHolder = true
+		}
+
+		mutant, err := m.Apply(ref)
+		if err != nil {
+			t.Errorf("%v.Apply(<reference>) error %v", m, err)
+			continue
+		}
+		got, err := mutant.Compile()
+		if err != nil {
+			continue // not viable
+		}
+		if bytes.Equal(got, orig) {
+			t.Errorf("%v.Apply(<reference>).Compile() unchanged", m)
+		}
+	}
+	if !inHolder {
+		t.Error("No Mutants with Path through user-defined holder")
+	}
+	if !toleratedInHolder {
+		t.Errorf("No Mutants in user-defined holder tolerated by %q", reason)
+	}
+	if !rendered {
+		t.Error("Swap with user-defined holder not rendered with its contents")
+	}
+	if !toInnerTag {
+		t.Error("Label in user-defined holder not used as replacement tag")
+	}
+}

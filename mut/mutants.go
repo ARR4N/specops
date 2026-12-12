@@ -109,8 +109,8 @@ func apply(bcs []types.Bytecoder, path []int, mutate func([]types.Bytecoder) err
 }
 
 // holder returns the Bytecoders held by bc, and a function to rebuild a
-// Bytecoder of the same kind from modified Bytecoders. Only the kinds that
-// [Mutants] descends into are supported.
+// Bytecoder from modified Bytecoders. Every [types.BytecodeHolder] is
+// supported, as [specops.Code.Compile] expands them all.
 func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytecoder) types.Bytecoder, _ bool) {
 	switch bc := bc.(type) {
 	case specops.Code:
@@ -135,12 +135,26 @@ func holder(bc types.Bytecoder) (_ []types.Bytecoder, rebuild func([]types.Bytec
 		return bc.code, func(bcs []types.Bytecoder) types.Bytecoder {
 			return permutable{bcs, bc.tolerance}
 		}, true
+	case types.BytecodeHolder:
+		// MUST be the last case as all of the above are also BytecodeHolders.
+		// A user-defined type can't be rebuilt but, as with a Pusher, a Code
+		// of its contents compiles identically.
+		return bc.Bytecoders(), func(bcs []types.Bytecoder) types.Bytecoder {
+			return specops.Code(bcs)
+		}, true
 	}
 	return nil, nil, false
 }
 
 // Mutants returns all Mutants of c. A Mutant MAY fail to compile, e.g. if it
 // violates a [stack.ExpectDepth] assertion.
+//
+// Mutants descends into every [types.BytecodeHolder], including user-defined
+// ones. Elements are replaced if they are a [types.OpCode], a
+// [specops.Inverted], a [types.StackPusher], a non-empty [specops.Raw], or a
+// PUSH of a [specops.JUMPDEST] or [specops.Label]. Any adjacent elements of
+// the same holder MAY be swapped. All other elements, including user-defined
+// Bytecoders that aren't BytecodeHolders, are compiled but never replaced.
 func Mutants(c specops.Code) []Mutant {
 	g := &generator{
 		tags: make(map[string]func(string) types.Bytecoder),
@@ -207,6 +221,11 @@ func (g *generator) walk(bcs []types.Bytecoder, path []int, ctx string, inScope 
 			continue
 		case permutable:
 			g.walk(bc.code, childPath, render(bc), inScope, bc.tolerance, false)
+			continue
+		case types.BytecodeHolder:
+			// MUST be the last case as all of the above are also
+			// BytecodeHolders.
+			g.walk(bc.Bytecoders(), childPath, render(bc), inScope, nil, false)
 			continue
 		}
 		for _, r := range g.replacements(bc) {
@@ -602,6 +621,14 @@ func render(bc types.Bytecoder) string {
 		return fmt.Sprintf("ExpectDepth(%d)", bc)
 	case stack.SetDepth:
 		return fmt.Sprintf("SetDepth(%d)", bc)
+	case types.BytecodeHolder:
+		// MUST be the last holder case as all of the above holders are also
+		// BytecodeHolders.
+		parts := make([]string, len(bc.Bytecoders()))
+		for i, b := range bc.Bytecoders() {
+			parts[i] = render(b)
+		}
+		return fmt.Sprintf("%T{%s}", bc, strings.Join(parts, ", "))
 	}
 	if tag, ok := pushedTag(bc); ok {
 		return fmt.Sprintf("PUSH(%q)", tag)

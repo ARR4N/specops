@@ -388,3 +388,50 @@ func TestTestSwappedWithNextUnused(t *testing.T) {
 		t.Errorf("%T.Errorf() calls %q; contains %q", t, rec.errors, used)
 	}
 }
+
+// userHolder is a user-defined [types.BytecodeHolder].
+type userHolder Code
+
+func (h userHolder) Bytecode() ([]byte, error)     { return Code(h).Compile() }
+func (h userHolder) Bytecoders() []types.Bytecoder { return Code(h) }
+
+func TestTestUserDefinedHolderTolerances(t *testing.T) {
+	tests := []struct {
+		name      string
+		tolerance types.Tolerance
+		wantError string
+	}{
+		{
+			name:      "empty reason",
+			tolerance: mut.ReplacedBy(mut.Any()).Because(""),
+			wantError: "empty Reason",
+		},
+		{
+			name:      "unused",
+			tolerance: mut.ReplacedBy(SUB).Because("CALLVALUE → SUB"),
+			wantError: "didn't tolerate",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ref := Code{
+				userHolder{Fn(MSTORE, PUSH0, CALLVALUE.Tolerate(tt.tolerance))},
+				Fn(RETURN, PUSH0, PUSH(32)),
+			}
+			orig, err := ref.Compile()
+			if err != nil {
+				t.Fatalf("%T.Compile() of reference error %v", ref, err)
+			}
+			rec := &errorRecorder{T: t}
+			muttest.Test(rec, ref, func(tb muttest.TB, m muttest.Mutant) {
+				if bc, ok := applyAndCompile(t, m, ref); ok && !bytes.Equal(bc, orig) {
+					tb.FailNow()
+				}
+			})
+			if errs := strings.Join(rec.errors, "\n"); !strings.Contains(errs, tt.wantError) {
+				t.Errorf("%T.Errorf() calls %q; missing %q", t, rec.errors, tt.wantError)
+			}
+		})
+	}
+}
